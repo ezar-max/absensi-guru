@@ -20,6 +20,16 @@
       "expo-font",
       "expo-secure-store",
       "expo-notifications"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "cb617b4a-5a8a-4da3-8e35-3ecdcb430159"
+      }
+    }
   }
 }
