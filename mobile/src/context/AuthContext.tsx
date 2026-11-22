@@ -77,7 +77,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const registerDevice = () => {
       void registerPushDevice().catch((error) => {
-        console.error('Gagal mendaftarkan perangkat untuk pengingat push:', error);
+        console.warn('Gagal mendaftarkan perangkat untuk pengingat push:', error);
       });
     };
 
