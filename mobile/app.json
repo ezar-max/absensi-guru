@@ -9,6 +9,7 @@
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.sekolah.absensiguru",
+      "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#2F5BEA",
         "foregroundImage": "./assets/android-icon-foreground.png"

@@ -4,6 +4,8 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/app/*.json
+/storage/app/firebase-credentials.json
 /storage/app/private/firebase-service-account.json
 /vendor
 .env

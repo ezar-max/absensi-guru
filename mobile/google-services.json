@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "162927561496",
+    "project_id": "absensi-guru-app-5cc51",
+    "storage_bucket": "absensi-guru-app-5cc51.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:162927561496:android:53f326030ab6df65b6ec6d",
+        "android_client_info": {
+          "package_name": "com.sekolah.absensiguru"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD3HaoM2A3gm4QtFW4ryDyRQhVXM733oVM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
