@@ -31,7 +31,7 @@ api.interceptors.request.use(async (config) => {
     if (customUrl && customUrl.trim().length > 0) {
       let serverUrl = customUrl.trim();
       // Auto-migrate stale IPs ke DEFAULT_API_URL saat ini
-      if (serverUrl.includes('192.168.18.106') || serverUrl.includes('192.168.1.13')) {
+      if (serverUrl.includes('192.168.18.106') || serverUrl.includes('192.168.1.13') || (serverUrl.includes('10.0.2.2') && !__DEV__) || serverUrl.includes('localhost')) {
         serverUrl = DEFAULT_API_URL;
         await SecureStore.setItemAsync(SERVER_URL_KEY, DEFAULT_API_URL);
       }
@@ -41,6 +41,10 @@ api.interceptors.request.use(async (config) => {
       config.baseURL = serverUrl;
     } else {
       config.baseURL = API_BASE_URL;
+    }
+
+    if (__DEV__) {
+      console.log(`[API Request] ${config.method?.toUpperCase()} ${config.baseURL}${config.url}`);
     }
 
     const token = await SecureStore.getItemAsync(TOKEN_KEY);

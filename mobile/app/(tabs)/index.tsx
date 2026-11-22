@@ -97,8 +97,8 @@ export default function HomeScreen() {
       const items: Reminder[] = response.data.data ?? [];
       setReminders(items);
       setActiveReminder((current) => current ?? items.find((item) => !item.read) ?? null);
-    } catch (error) {
-      console.warn('Gagal mengambil pengingat admin:', error);
+    } catch (error: any) {
+      console.warn('Gagal mengambil pengingat admin:', error?.config?.baseURL, error?.config?.url, error?.message);
     }
   }, []);
 

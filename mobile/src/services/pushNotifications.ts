@@ -10,9 +10,12 @@ export async function registerPushDevice(): Promise<void> {
   try {
     if (Platform.OS !== 'android') return;
 
-    // Deteksi apakah sedang berjalan di Expo Go
+    // Deteksi apakah sedang berjalan di Expo Go atau mode development Expo Go
     const isExpoGo =
+      __DEV__ ||
+      Boolean(Constants.expoGoConfig) ||
       Constants.appOwnership === AppOwnership.Expo ||
+      Constants.appOwnership === 'expo' ||
       Constants.executionEnvironment === ExecutionEnvironment.StoreClient ||
       Constants.executionEnvironment === ('storeClient' as ExecutionEnvironment);
 
