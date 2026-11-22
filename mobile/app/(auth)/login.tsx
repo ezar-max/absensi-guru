@@ -329,10 +329,10 @@ export default function LoginScreen() {
               {/* Tombol Preset Cepat */}
               <View style={styles.presetContainer}>
                 <TouchableOpacity
-                  onPress={() => setServerUrlInput('http://192.168.1.13:8000/api')}
+                  onPress={() => setServerUrlInput('http://192.168.1.8:8000/api')}
                   style={styles.presetChip}
                 >
-                  <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.1.13)</Text>
+                  <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.1.8)</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setServerUrlInput('http://10.0.2.2:8000/api')}
