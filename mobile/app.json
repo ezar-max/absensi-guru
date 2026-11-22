@@ -3,12 +3,13 @@
     "name": "Absensi Guru",
     "slug": "absensi-guru-mobile",
     "scheme": "absensiguru",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "icon": "./assets/icon.png",
     "android": {
       "package": "com.sekolah.absensiguru",
+      "versionCode": 2,
       "googleServicesFile": "./google-services.json",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
