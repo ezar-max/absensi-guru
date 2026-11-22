@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   AlertCircle,
   X,
+  Bell,
 } from 'lucide-react-native';
 import * as SecureStore from 'expo-secure-store';
 import axios from 'axios';
@@ -29,6 +30,7 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
 import { SERVER_URL_KEY, API_BASE_URL } from '../../src/services/api';
+import { registerPushDevice, DEVICE_TOKEN_KEY } from '../../src/services/pushNotifications';
 
 export default function ProfileScreen() {
   const { user, classes, logout } = useAuth();
@@ -47,7 +49,24 @@ export default function ProfileScreen() {
         setCurrentServerUrl(saved);
       }
     });
+
+    SecureStore.getItemAsync(DEVICE_TOKEN_KEY).then((tok) => {
+      setFcmRegistered(Boolean(tok));
+    });
   }, []);
+
+  const [fcmTesting, setFcmTesting] = useState(false);
+  const [fcmRegistered, setFcmRegistered] = useState(false);
+
+  const handleTestFCM = async () => {
+    setFcmTesting(true);
+    try {
+      const res = await registerPushDevice({ showFeedback: true });
+      setFcmRegistered(res.success);
+    } finally {
+      setFcmTesting(false);
+    }
+  };
 
   const openServerSettings = () => {
     setTestStatus(null);
@@ -177,6 +196,37 @@ export default function ProfileScreen() {
           >
             <Text style={styles.serverConfigBtnText}>Ubah / Tes Koneksi Server</Text>
             <RefreshCw size={14} color="#0056b3" />
+          </TouchableOpacity>
+        </View>
+
+        {/* Notifikasi Pengingat (FCM) */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <Bell size={16} color="#0056b3" style={{ marginRight: 6 }} />
+            <Text style={styles.sectionTitle}>Notifikasi Pengingat (FCM)</Text>
+          </View>
+          <View style={styles.serverInfoBox}>
+            <Text style={styles.serverInfoLabel}>Status HP di Server:</Text>
+            <Text style={[styles.serverInfoUrl, { color: fcmRegistered ? '#16a34a' : '#d97706', fontWeight: '700' }]}>
+              {fcmRegistered ? '● Terdaftar (Siap Terima Notifikasi)' : '○ Belum Terdaftar'}
+            </Text>
+          </View>
+          <TouchableOpacity
+            style={styles.serverConfigBtn}
+            onPress={handleTestFCM}
+            disabled={fcmTesting}
+            activeOpacity={0.8}
+          >
+            {fcmTesting ? (
+              <ActivityIndicator size="small" color="#0056b3" />
+            ) : (
+              <>
+                <Text style={styles.serverConfigBtnText}>
+                  {fcmRegistered ? 'Uji Ulang Pendaftaran Notifikasi' : 'Daftarkan Notifikasi Perangkat'}
+                </Text>
+                <Bell size={14} color="#0056b3" />
+              </>
+            )}
           </TouchableOpacity>
         </View>
 
