@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   AppState,
   Modal,
+  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -12,17 +13,15 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   AlertCircle,
   BookOpen,
   CalendarDays,
   Check,
-  CheckCircle,
   CheckCircle2,
   ChevronDown,
   Clock,
-  GraduationCap,
   Layers,
   RefreshCw,
   School,
@@ -33,6 +32,7 @@ import {
   UserX,
   X,
 } from 'lucide-react-native';
+import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
 import { Toast } from '../../src/components/Toast';
@@ -112,7 +112,10 @@ interface PickerChoice {
 }
 
 export default function TeacherRatingScreen() {
-  const { colors, isDark } = useTheme();
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const { classes: authClasses } = useAuth();
+
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [periods, setPeriods] = useState<PeriodOption[]>([]);
   const [subjects, setSubjects] = useState<SubjectOption[]>([]);
@@ -144,6 +147,19 @@ export default function TeacherRatingScreen() {
     setToastType(type);
     setToastVisible(true);
   };
+
+  // Fallback initial classes dari auth session jika ada
+  useEffect(() => {
+    if (classes.length === 0 && authClasses && authClasses.length > 0) {
+      setClasses(
+        authClasses.map((c) => ({
+          id: c.id,
+          name: c.name,
+          major: (c as any).major || c.name.split(' ')[1] || 'Umum',
+        }))
+      );
+    }
+  }, [authClasses, classes.length]);
 
   const fetchData = useCallback(async (manualRefresh = false) => {
     if (manualRefresh) setRefreshing(true);
@@ -194,17 +210,25 @@ export default function TeacherRatingScreen() {
     year: 'numeric',
   }), [serverTime]);
 
+  const shortDate = useMemo(() => new Date(serverTime).toLocaleDateString('id-ID', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+  }), [serverTime]);
+
   const selectedClass = classes.find((item) => item.id === classId);
   const selectedPeriod = periods.find((item) => item.id === periodId);
   const selectedSubject = subjects.find((item) => item.id === subjectId);
   const selectedTeacher = teachers.find((item) => item.id === teacherId);
   const subjectTeachers = teachers.filter((teacher) => teacher.subject_ids.includes(subjectId ?? -1));
   const savedEntries = todayEntries.filter((entry) => entry.rating !== null);
+
   const availableMajors = useMemo(
     () => Array.from(new Set(classes.map((item) => item.major.trim() || 'Umum'))).sort(),
     [classes]
   );
   const filteredClasses = classes.filter((item) => (item.major.trim() || 'Umum') === major);
+
   const canSubmit = Boolean(
     classId
     && periodId
@@ -321,40 +345,43 @@ export default function TeacherRatingScreen() {
     pickerName: PickerName,
     icon: React.ReactNode,
     disabled = false
-  ) => (
-    <View style={styles.fieldGroup}>
-      <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}</Text>
-      <TouchableOpacity
-        activeOpacity={0.75}
-        disabled={disabled}
-        onPress={() => openPicker(pickerName)}
-        style={[
-          styles.selectField,
-          { backgroundColor: colors.surface, borderColor: value ? '#0056b3' : colors.border },
-          disabled && styles.disabledField,
-        ]}
-      >
-        <View style={styles.fieldIconBox}>
-          {icon}
-        </View>
-        <View style={styles.fieldTextBox}>
-          <Text
-            numberOfLines={1}
-            style={[
-              styles.selectText,
-              { color: value ? colors.text : colors.textMuted },
-            ]}
-          >
-            {value ?? placeholder}
-          </Text>
-        </View>
-        <ChevronDown size={18} color="#94a3b8" />
-      </TouchableOpacity>
-    </View>
-  );
+  ) => {
+    const isFilled = Boolean(value);
+    return (
+      <View style={styles.fieldGroup}>
+        <Text style={[styles.fieldLabel, { color: colors.text }]}>{label}</Text>
+        <TouchableOpacity
+          activeOpacity={0.75}
+          disabled={disabled}
+          onPress={() => openPicker(pickerName)}
+          style={[
+            styles.selectField,
+            isFilled && styles.selectFieldFilled,
+            disabled && styles.disabledField,
+          ]}
+        >
+          <View style={[styles.fieldIconBox, isFilled && styles.fieldIconBoxFilled]}>
+            {icon}
+          </View>
+          <View style={styles.fieldTextBox}>
+            <Text
+              numberOfLines={1}
+              style={[
+                styles.selectText,
+                isFilled ? styles.selectTextFilled : styles.selectTextPlaceholder,
+              ]}
+            >
+              {value ?? placeholder}
+            </Text>
+          </View>
+          <ChevronDown size={17} color={isFilled ? '#0056b3' : '#94a3b8'} />
+        </TouchableOpacity>
+      </View>
+    );
+  };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+    <View style={[styles.screenRoot, { backgroundColor: colors.bg, paddingTop: insets.top }]}>
       <Toast
         visible={toastVisible}
         message={toastMessage}
@@ -363,44 +390,42 @@ export default function TeacherRatingScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={styles.contentContainer}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void fetchData(true)}
-            tintColor={colors.primary}
-            colors={[colors.primary]}
+            tintColor="#0056b3"
+            colors={['#0056b3']}
+            progressViewOffset={10}
           />
         }
         showsVerticalScrollIndicator={false}
       >
-        {/* Brand Tag */}
-        <View style={styles.brandRow}>
-          <View style={styles.brandPill}>
-            <View style={styles.brandDot} />
-            <Text style={styles.brandText}>SMART EVALUATION</Text>
-          </View>
-        </View>
-
-        {/* Header */}
+        {/* Header Bersih & Modern */}
         <View style={styles.header}>
-          <View style={styles.headerIcon}>
-            <Star size={26} color="#0056b3" fill="#e0f2fe" />
+          <View style={styles.headerTopRow}>
+            <View style={styles.categoryPill}>
+              <View style={styles.categoryDot} />
+              <Text style={styles.categoryText}>EVALUASI PEMBELAJARAN</Text>
+            </View>
+            <View style={styles.datePill}>
+              <CalendarDays size={12} color="#0056b3" style={{ marginRight: 4 }} />
+              <Text style={styles.datePillText}>{shortDate}</Text>
+            </View>
           </View>
-          <View style={styles.headerCopy}>
-            <Text style={[styles.title, { color: colors.text }]}>Penilaian Guru</Text>
-            <Text style={[styles.subtitle, { color: colors.textMuted }]}>
-              Evaluasi kehadiran dan performa guru pada jam pelajaran berjalan
-            </Text>
-          </View>
+          <Text style={[styles.headerTitle, { color: colors.text }]}>Penilaian Guru</Text>
+          <Text style={styles.headerSubtitle}>
+            Catat kehadiran dan evaluasi kegiatan belajar mengajar di kelas
+          </Text>
         </View>
 
-        {/* Form Card */}
-        <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {/* Card Formulir Utama */}
+        <View style={styles.formCard}>
           {loading ? (
             <View style={styles.loadingContainer}>
               <ActivityIndicator size="large" color="#0056b3" />
-              <Text style={styles.loadingText}>Memuat data form penilaian...</Text>
+              <Text style={styles.loadingText}>Menyiapkan data penilaian...</Text>
             </View>
           ) : (
             <>
@@ -409,14 +434,14 @@ export default function TeacherRatingScreen() {
                 major ?? undefined,
                 'Pilih jurusan',
                 'major',
-                <Layers size={16} color="#0056b3" />
+                <Layers size={16} color={major ? '#0056b3' : '#64748b'} />
               )}
               {renderSelectField(
                 'Kelas',
                 selectedClass?.name,
                 major ? 'Pilih kelas' : 'Pilih jurusan terlebih dahulu',
                 'class',
-                <School size={16} color="#0056b3" />,
+                <School size={16} color={selectedClass ? '#0056b3' : '#64748b'} />,
                 !major
               )}
               {renderSelectField(
@@ -424,48 +449,48 @@ export default function TeacherRatingScreen() {
                 selectedPeriod ? `${selectedPeriod.label} · (${selectedPeriod.start} - ${selectedPeriod.end})` : undefined,
                 'Pilih jam pelajaran',
                 'period',
-                <Clock size={16} color="#0056b3" />
+                <Clock size={16} color={selectedPeriod ? '#0056b3' : '#64748b'} />
               )}
               {renderSelectField(
                 'Mata Pelajaran',
                 selectedSubject?.name,
                 'Pilih mata pelajaran',
                 'subject',
-                <BookOpen size={16} color="#0056b3" />
+                <BookOpen size={16} color={selectedSubject ? '#0056b3' : '#64748b'} />
               )}
               {renderSelectField(
                 'Guru Pengampu',
                 selectedTeacher?.name,
                 subjectId ? 'Pilih guru pengampu' : 'Pilih mata pelajaran terlebih dahulu',
                 'teacher',
-                <User size={16} color="#0056b3" />,
+                <User size={16} color={selectedTeacher ? '#0056b3' : '#64748b'} />,
                 !subjectId
               )}
 
               {/* Status Kehadiran Guru */}
               <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>Kehadiran Guru</Text>
+                <Text style={[styles.fieldLabel, { color: colors.text }]}>Status Kehadiran Guru</Text>
                 <View style={styles.presenceRow}>
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => setTeacherPresent(true)}
                     style={[
                       styles.presenceBtn,
-                      teacherPresent === true ? styles.presenceBtnHadirActive : styles.presenceBtnInactive,
+                      teacherPresent === true ? styles.presenceBtnHadirActive : styles.presenceBtnDefault,
                     ]}
                   >
-                    <View style={[styles.presenceIconCircle, teacherPresent === true && { backgroundColor: '#dcfce7' }]}>
+                    <View style={[styles.presenceIconCircle, teacherPresent === true && styles.presenceIconCircleHadir]}>
                       <UserCheck size={16} color={teacherPresent === true ? '#16a34a' : '#64748b'} />
                     </View>
                     <Text
                       style={[
                         styles.presenceBtnText,
-                        teacherPresent === true ? { color: '#15803d', fontFamily: Typography.fontFamily.bold } : { color: '#64748b' },
+                        teacherPresent === true ? styles.presenceTextHadir : styles.presenceTextDefault,
                       ]}
                     >
                       Guru Hadir
                     </Text>
-                    {teacherPresent === true && <Check size={16} color="#16a34a" />}
+                    {teacherPresent === true && <Check size={15} color="#16a34a" />}
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -473,21 +498,21 @@ export default function TeacherRatingScreen() {
                     onPress={() => setTeacherPresent(false)}
                     style={[
                       styles.presenceBtn,
-                      teacherPresent === false ? styles.presenceBtnKosongActive : styles.presenceBtnInactive,
+                      teacherPresent === false ? styles.presenceBtnKosongActive : styles.presenceBtnDefault,
                     ]}
                   >
-                    <View style={[styles.presenceIconCircle, teacherPresent === false && { backgroundColor: '#fee2e2' }]}>
+                    <View style={[styles.presenceIconCircle, teacherPresent === false && styles.presenceIconCircleKosong]}>
                       <UserX size={16} color={teacherPresent === false ? '#dc2626' : '#64748b'} />
                     </View>
                     <Text
                       style={[
                         styles.presenceBtnText,
-                        teacherPresent === false ? { color: '#b91c1c', fontFamily: Typography.fontFamily.bold } : { color: '#64748b' },
+                        teacherPresent === false ? styles.presenceTextKosong : styles.presenceTextDefault,
                       ]}
                     >
                       Tidak Hadir
                     </Text>
-                    {teacherPresent === false && <Check size={16} color="#dc2626" />}
+                    {teacherPresent === false && <Check size={15} color="#dc2626" />}
                   </TouchableOpacity>
                 </View>
               </View>
@@ -496,29 +521,29 @@ export default function TeacherRatingScreen() {
                 <View style={styles.alertBanner}>
                   <AlertCircle size={15} color="#dc2626" style={{ marginRight: 6 }} />
                   <Text style={styles.alertBannerText}>
-                    Akun ini belum ditugaskan ke kelas. Hubungi administrator sekolah.
+                    Akun belum terhubung ke kelas atau server belum sinkron.
                   </Text>
                 </View>
               )}
 
               {holiday ? (
-                <View style={[styles.notice, { backgroundColor: '#fef2f2', borderColor: '#fecaca' }]}>
-                  <AlertCircle size={16} color="#b91c1c" />
-                  <Text style={[styles.noticeText, { color: '#b91c1c' }]}>
-                    Hari ini libur sekolah ({holiday.name}); penilaian dinonaktifkan.
+                <View style={[styles.notice, styles.noticeHoliday]}>
+                  <AlertCircle size={15} color="#b91c1c" />
+                  <Text style={styles.noticeHolidayText}>
+                    Hari ini libur ({holiday.name}); penilaian dinonaktifkan.
                   </Text>
                 </View>
               ) : activePeriodId === null ? (
-                <View style={[styles.notice, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}>
-                  <Clock size={16} color="#0056b3" />
-                  <Text style={[styles.noticeText, { color: '#0056b3' }]}>
+                <View style={[styles.notice, styles.noticeInfo]}>
+                  <Clock size={15} color="#0056b3" />
+                  <Text style={styles.noticeInfoText}>
                     Pengisian hanya dapat disimpan saat jam pelajaran sedang berlangsung.
                   </Text>
                 </View>
               ) : periodId !== activePeriodId ? (
-                <View style={[styles.notice, { backgroundColor: '#eff6ff', borderColor: '#bfdbfe' }]}>
-                  <Clock size={16} color="#0056b3" />
-                  <Text style={[styles.noticeText, { color: '#0056b3' }]}>
+                <View style={[styles.notice, styles.noticeInfo]}>
+                  <Clock size={15} color="#0056b3" />
+                  <Text style={styles.noticeInfoText}>
                     Pilih jam pelajaran yang sedang berlangsung untuk mengisi penilaian.
                   </Text>
                 </View>
@@ -541,19 +566,21 @@ export default function TeacherRatingScreen() {
                         ]}
                       >
                         <View style={styles.ratingLeft}>
-                          <View style={[styles.ratingBadge, isSelected ? { backgroundColor: '#0056b3' } : { backgroundColor: '#f1f5f9' }]}>
-                            <Star size={13} color={isSelected ? '#ffffff' : '#64748b'} fill={isSelected ? '#ffffff' : 'none'} />
-                            <Text style={[styles.ratingBadgeText, isSelected ? { color: '#ffffff' } : { color: '#475569' }]}>
+                          <View style={[styles.ratingBadge, isSelected ? styles.ratingBadgeSelected : styles.ratingBadgeDefault]}>
+                            <Star size={12} color={isSelected ? '#ffffff' : '#64748b'} fill={isSelected ? '#ffffff' : 'none'} />
+                            <Text style={[styles.ratingBadgeText, isSelected ? styles.ratingBadgeTextSelected : styles.ratingBadgeTextDefault]}>
                               {option.value}
                             </Text>
                           </View>
                           <View style={styles.ratingCopy}>
-                            <Text style={[styles.ratingTitle, isSelected && { color: '#0056b3' }]}>{option.label}</Text>
+                            <Text style={[styles.ratingTitle, isSelected && styles.ratingTitleSelected]}>
+                              {option.label}
+                            </Text>
                             <Text style={styles.ratingDesc}>{option.criteria}</Text>
                           </View>
                         </View>
                         {isSelected && (
-                          <View style={styles.checkCircle}>
+                          <View style={styles.checkCircleBox}>
                             <CheckCircle2 size={18} color="#0056b3" />
                           </View>
                         )}
@@ -563,7 +590,7 @@ export default function TeacherRatingScreen() {
                 </View>
               </View>
 
-              {/* Catatan */}
+              {/* Catatan Tambahan */}
               <View style={styles.fieldGroup}>
                 <View style={styles.labelRow}>
                   <Text style={[styles.fieldLabel, { color: colors.text }]}>Catatan (Opsional)</Text>
@@ -592,7 +619,7 @@ export default function TeacherRatingScreen() {
                   <ActivityIndicator color="#ffffff" />
                 ) : (
                   <View style={styles.submitBtnContent}>
-                    <CheckCircle2 size={18} color="#ffffff" style={{ marginRight: 8 }} />
+                    <CheckCircle2 size={17} color="#ffffff" style={{ marginRight: 8 }} />
                     <Text style={styles.submitButtonText}>Simpan Penilaian</Text>
                   </View>
                 )}
@@ -606,7 +633,7 @@ export default function TeacherRatingScreen() {
           <View style={styles.savedHeader}>
             <View style={styles.savedTitleRow}>
               <View style={styles.savedIconCircle}>
-                <BookOpen size={16} color="#0056b3" />
+                <BookOpen size={15} color="#0056b3" />
               </View>
               <View>
                 <Text style={[styles.savedTitle, { color: colors.text }]}>Penilaian Hari Ini</Text>
@@ -620,7 +647,7 @@ export default function TeacherRatingScreen() {
 
           {savedEntries.length === 0 ? (
             <View style={styles.emptySavedBox}>
-              <Clock size={28} color="#cbd5e1" style={{ marginBottom: 6 }} />
+              <Clock size={24} color="#cbd5e1" style={{ marginBottom: 6 }} />
               <Text style={styles.emptySavedText}>
                 Belum ada penilaian guru yang disimpan hari ini.
               </Text>
@@ -633,7 +660,7 @@ export default function TeacherRatingScreen() {
               >
                 <View style={styles.savedCardTop}>
                   <View style={styles.timeTag}>
-                    <Clock size={12} color="#0056b3" style={{ marginRight: 4 }} />
+                    <Clock size={11} color="#0056b3" style={{ marginRight: 4 }} />
                     <Text style={styles.timeTagText}>{entry.period} ({entry.start} - {entry.end})</Text>
                   </View>
                   <View style={[styles.presencePill, entry.teacher_present ? styles.pillHadir : styles.pillKosong]}>
@@ -650,7 +677,7 @@ export default function TeacherRatingScreen() {
 
                 <View style={styles.savedCardFooter}>
                   <View style={styles.ratingBadgeSm}>
-                    <Star size={12} color="#eab308" fill="#eab308" style={{ marginRight: 4 }} />
+                    <Star size={11} color="#ca8a04" fill="#ca8a04" style={{ marginRight: 4 }} />
                     <Text style={styles.ratingBadgeSmText}>{entry.rating_label || entry.rating}</Text>
                   </View>
                   {entry.note && (
@@ -663,51 +690,63 @@ export default function TeacherRatingScreen() {
         </View>
       </ScrollView>
 
-      {/* Modern BottomSheet Picker Modal */}
+      {/* Modern BottomSheet Modal - Menutupi Layar Sampai Paling Bawah (Menutup Floating Tab Bar) */}
       <Modal
         visible={picker !== null}
-        transparent
-        animationType="slide"
+        transparent={true}
+        animationType="fade"
+        statusBarTranslucent={true}
         onRequestClose={() => setPicker(null)}
       >
-        <View style={styles.modalRoot}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={() => setPicker(null)} />
-          <View style={[styles.pickerCard, { backgroundColor: colors.surface }]}>
-            {/* Grab Handle */}
-            <View style={styles.grabHandle} />
+        <View style={styles.modalOverlay}>
+          {/* Backdrop Touch to Close */}
+          <Pressable style={styles.backdropPressable} onPress={() => setPicker(null)} />
 
-            {/* Modal Header */}
-            <View style={styles.modalHeaderRow}>
-              <View style={styles.modalHeaderTitleGroup}>
-                <View style={styles.pickerIconCircle}>
+          {/* Bottom Sheet Card yang Menempel Rapi di Ujung Bawah Layar */}
+          <View
+            style={[
+              styles.bottomSheetCard,
+              { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+            ]}
+          >
+            {/* Grab Handle */}
+            <View style={styles.dragHandle} />
+
+            {/* Header Modal */}
+            <View style={styles.sheetHeader}>
+              <View style={styles.sheetHeaderLeft}>
+                <View style={styles.sheetIconBox}>
                   {pickerInfo.icon}
                 </View>
-                <Text style={[styles.pickerTitle, { color: colors.text }]}>{pickerInfo.title}</Text>
+                <View>
+                  <Text style={styles.sheetTitle}>{pickerInfo.title}</Text>
+                  <Text style={styles.sheetSubtitle}>Pilih salah satu dari daftar berikut</Text>
+                </View>
               </View>
               <TouchableOpacity
                 onPress={() => setPicker(null)}
-                style={styles.modalCloseBtn}
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={styles.sheetCloseBtn}
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <X size={18} color="#64748b" />
+                <X size={17} color="#64748b" />
               </TouchableOpacity>
             </View>
 
             {/* Search Input jika opsi > 4 */}
             {pickerChoices.length > 4 && (
-              <View style={styles.searchContainer}>
-                <Search size={16} color="#94a3b8" style={{ marginRight: 8 }} />
+              <View style={styles.sheetSearchContainer}>
+                <Search size={15} color="#94a3b8" style={{ marginRight: 8 }} />
                 <TextInput
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
                   placeholder="Cari pilihan..."
                   placeholderTextColor="#94a3b8"
-                  style={styles.searchInput}
+                  style={styles.sheetSearchInput}
                   autoCorrect={false}
                 />
                 {pickerSearch.length > 0 && (
                   <TouchableOpacity onPress={() => setPickerSearch('')}>
-                    <X size={16} color="#94a3b8" />
+                    <X size={15} color="#94a3b8" />
                   </TouchableOpacity>
                 )}
               </View>
@@ -715,7 +754,8 @@ export default function TeacherRatingScreen() {
 
             {/* Choices List */}
             <ScrollView
-              style={styles.modalScrollView}
+              style={styles.sheetScrollView}
+              contentContainerStyle={styles.sheetScrollContent}
               keyboardShouldPersistTaps="handled"
               showsVerticalScrollIndicator={false}
             >
@@ -733,21 +773,21 @@ export default function TeacherRatingScreen() {
                     activeOpacity={0.7}
                     onPress={() => selectPickerChoice(choice)}
                     style={[
-                      styles.pickerOption,
-                      isSelected && styles.pickerOptionSelected,
+                      styles.choiceItem,
+                      isSelected ? styles.choiceItemSelected : styles.choiceItemDefault,
                     ]}
                   >
-                    <View style={styles.pickerOptionCopy}>
+                    <View style={styles.choiceCopy}>
                       <Text
                         style={[
-                          styles.pickerOptionLabel,
-                          isSelected ? styles.pickerLabelSelected : { color: colors.text },
+                          styles.choiceLabel,
+                          isSelected && styles.choiceLabelSelected,
                         ]}
                       >
                         {choice.label}
                       </Text>
                       {choice.detail && (
-                        <Text style={styles.pickerOptionDetail}>{choice.detail}</Text>
+                        <Text style={styles.choiceDetail}>{choice.detail}</Text>
                       )}
                     </View>
                     {isSelected && (
@@ -757,90 +797,151 @@ export default function TeacherRatingScreen() {
                 );
               })}
 
-              {/* Empty State */}
+              {/* Tampilan Kosong Ramah */}
               {filteredPickerChoices.length === 0 && (
-                <View style={styles.modalEmptyBox}>
-                  <AlertCircle size={36} color="#94a3b8" style={{ marginBottom: 10 }} />
-                  <Text style={[styles.modalEmptyTitle, { color: colors.text }]}>
-                    {pickerSearch ? 'Tidak Ada Hasil yang Cocok' : 'Pilihan Belum Tersedia'}
+                <View style={styles.emptySheetBox}>
+                  <View style={styles.emptyIconCircle}>
+                    <AlertCircle size={26} color="#0056b3" />
+                  </View>
+                  <Text style={styles.emptySheetTitle}>
+                    {pickerSearch ? 'Tidak Ditemukan' : 'Data Belum Tersedia'}
                   </Text>
-                  <Text style={styles.modalEmptySub}>
+                  <Text style={styles.emptySheetSub}>
                     {pickerSearch
-                      ? `Tidak ditemukan hasil untuk "${pickerSearch}".`
-                      : 'Data belum berhasil dimuat dari server atau akun belum ditugaskan ke kelas.'}
+                      ? `Tidak ada pilihan yang cocok untuk "${pickerSearch}".`
+                      : 'Data kelas/jadwal belum termuat dari server. Pastikan backend Laravel sudah berjalan.'}
                   </Text>
-                  {!pickerSearch && (
+                  <View style={styles.emptyBtnRow}>
                     <TouchableOpacity
                       activeOpacity={0.8}
-                      style={styles.modalRetryBtn}
+                      style={styles.emptyRetryBtn}
                       onPress={() => {
                         setPicker(null);
                         void fetchData(true);
                       }}
                     >
-                      <RefreshCw size={14} color="#0056b3" style={{ marginRight: 6 }} />
-                      <Text style={styles.modalRetryText}>Muat Ulang Data</Text>
+                      <RefreshCw size={13} color="#ffffff" style={{ marginRight: 6 }} />
+                      <Text style={styles.emptyRetryBtnText}>Muat Ulang</Text>
                     </TouchableOpacity>
-                  )}
+                    <TouchableOpacity
+                      activeOpacity={0.8}
+                      style={styles.emptyCancelBtn}
+                      onPress={() => setPicker(null)}
+                    >
+                      <Text style={styles.emptyCancelBtnText}>Tutup</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               )}
             </ScrollView>
           </View>
         </View>
       </Modal>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 18, paddingBottom: 112 },
-  brandRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-start', marginBottom: 12 },
-  brandPill: {
+  screenRoot: {
+    flex: 1,
+  },
+  contentContainer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 110,
+  },
+  header: {
+    marginBottom: 16,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  categoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
+    paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
     borderColor: '#dbeafe',
   },
-  brandDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#0056b3', marginRight: 6 },
-  brandText: { fontFamily: Typography.fontFamily.bold, fontSize: 9.5, letterSpacing: 1.2, color: '#0056b3' },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
-  headerIcon: {
-    width: 48,
-    height: 48,
-    borderRadius: 14,
-    backgroundColor: '#eff6ff',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-    borderWidth: 1,
-    borderColor: '#dbeafe',
+  categoryDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: '#0056b3',
+    marginRight: 6,
   },
-  headerCopy: { flex: 1 },
-  title: { fontFamily: Typography.fontFamily.bold, fontSize: 21, color: '#0f172a' },
-  subtitle: { fontFamily: Typography.fontFamily.regular, fontSize: 12, lineHeight: 17, color: '#64748b', marginTop: 2 },
-  formCard: {
+  categoryText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 9.5,
+    letterSpacing: 1.1,
+    color: '#0056b3',
+  },
+  datePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: 9,
+    paddingVertical: 4,
+    borderRadius: 8,
     borderWidth: 1,
+    borderColor: '#e2e8f0',
+  },
+  datePillText: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 11,
+    color: '#475569',
+  },
+  headerTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 23,
+    letterSpacing: -0.3,
+  },
+  headerSubtitle: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 12.5,
+    color: '#64748b',
+    marginTop: 2,
+    lineHeight: 18,
+  },
+  formCard: {
+    backgroundColor: '#ffffff',
+    borderWidth: 1,
+    borderColor: '#e2e8f0',
     borderRadius: 20,
     padding: 18,
-    borderColor: '#e2e8f0',
-    backgroundColor: '#ffffff',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.04,
-    shadowRadius: 8,
+    shadowRadius: 10,
     elevation: 2,
   },
-  loadingContainer: { paddingVertical: 40, alignItems: 'center', justifyContent: 'center' },
-  loadingText: { fontFamily: Typography.fontFamily.medium, fontSize: 13, color: '#64748b', marginTop: 12 },
-  fieldGroup: { marginBottom: 14 },
-  fieldLabel: { fontFamily: Typography.fontFamily.bold, fontSize: 13, color: '#1e293b', marginBottom: 7 },
+  loadingContainer: {
+    paddingVertical: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  loadingText: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 13,
+    color: '#64748b',
+    marginTop: 10,
+  },
+  fieldGroup: {
+    marginBottom: 13,
+  },
+  fieldLabel: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 13,
+    marginBottom: 6,
+  },
   selectField: {
-    minHeight: 50,
+    minHeight: 48,
     borderWidth: 1.2,
     borderRadius: 12,
     paddingHorizontal: 12,
@@ -849,30 +950,55 @@ const styles = StyleSheet.create({
     backgroundColor: '#f8fafc',
     borderColor: '#e2e8f0',
   },
+  selectFieldFilled: {
+    backgroundColor: '#ffffff',
+    borderColor: '#0056b3',
+  },
+  disabledField: {
+    opacity: 0.55,
+    backgroundColor: '#f1f5f9',
+  },
   fieldIconBox: {
-    width: 32,
-    height: 32,
+    width: 30,
+    height: 30,
     borderRadius: 8,
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
   },
-  fieldTextBox: { flex: 1 },
-  selectText: { fontFamily: Typography.fontFamily.medium, fontSize: 13.5 },
-  disabledField: { opacity: 0.55, backgroundColor: '#f1f5f9' },
-  presenceRow: { flexDirection: 'row', gap: 10 },
+  fieldIconBoxFilled: {
+    backgroundColor: '#eff6ff',
+  },
+  fieldTextBox: {
+    flex: 1,
+  },
+  selectText: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 13.5,
+  },
+  selectTextFilled: {
+    color: '#0f172a',
+    fontFamily: Typography.fontFamily.semiBold,
+  },
+  selectTextPlaceholder: {
+    color: '#94a3b8',
+  },
+  presenceRow: {
+    flexDirection: 'row',
+    gap: 10,
+  },
   presenceBtn: {
     flex: 1,
-    minHeight: 46,
+    minHeight: 44,
     borderRadius: 12,
     borderWidth: 1.2,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
   },
-  presenceBtnInactive: {
+  presenceBtnDefault: {
     backgroundColor: '#f8fafc',
     borderColor: '#e2e8f0',
   },
@@ -885,17 +1011,34 @@ const styles = StyleSheet.create({
     borderColor: '#dc2626',
   },
   presenceIconCircle: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    backgroundColor: '#f1f5f9',
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#e2e8f0',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  presenceIconCircleHadir: {
+    backgroundColor: '#dcfce7',
+  },
+  presenceIconCircleKosong: {
+    backgroundColor: '#fee2e2',
   },
   presenceBtnText: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: 12.5,
     flex: 1,
+  },
+  presenceTextDefault: {
+    color: '#64748b',
+  },
+  presenceTextHadir: {
+    color: '#15803d',
+    fontFamily: Typography.fontFamily.bold,
+  },
+  presenceTextKosong: {
+    color: '#b91c1c',
+    fontFamily: Typography.fontFamily.bold,
   },
   alertBanner: {
     flexDirection: 'row',
@@ -907,7 +1050,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#fca5a5',
   },
-  alertBannerText: { flex: 1, fontFamily: Typography.fontFamily.medium, fontSize: 11, color: '#dc2626' },
+  alertBannerText: {
+    flex: 1,
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 11,
+    color: '#dc2626',
+  },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -917,12 +1065,33 @@ const styles = StyleSheet.create({
     marginBottom: 14,
     borderWidth: 1,
   },
-  noticeText: { flex: 1, fontFamily: Typography.fontFamily.medium, fontSize: 11.5, lineHeight: 16 },
-  ratingList: { gap: 8 },
+  noticeHoliday: {
+    backgroundColor: '#fef2f2',
+    borderColor: '#fecaca',
+  },
+  noticeHolidayText: {
+    flex: 1,
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 11.5,
+    color: '#b91c1c',
+  },
+  noticeInfo: {
+    backgroundColor: '#eff6ff',
+    borderColor: '#bfdbfe',
+  },
+  noticeInfoText: {
+    flex: 1,
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 11.5,
+    color: '#0056b3',
+  },
+  ratingList: {
+    gap: 8,
+  },
   ratingCard: {
     borderWidth: 1.2,
     borderRadius: 12,
-    padding: 12,
+    padding: 11,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -935,25 +1104,69 @@ const styles = StyleSheet.create({
     backgroundColor: '#eff6ff',
     borderColor: '#0056b3',
   },
-  ratingLeft: { flexDirection: 'row', alignItems: 'center', flex: 1 },
+  ratingLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
   ratingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 8,
+    paddingVertical: 3.5,
+    borderRadius: 7,
     gap: 4,
     marginRight: 10,
   },
-  ratingBadgeText: { fontFamily: Typography.fontFamily.bold, fontSize: 12 },
-  ratingCopy: { flex: 1 },
-  ratingTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 13, color: '#0f172a' },
-  ratingDesc: { fontFamily: Typography.fontFamily.regular, fontSize: 11, color: '#64748b', marginTop: 2 },
-  checkCircle: { marginLeft: 8 },
-  labelRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 7 },
-  charCount: { fontFamily: Typography.fontFamily.regular, fontSize: 11, color: '#94a3b8' },
+  ratingBadgeDefault: {
+    backgroundColor: '#e2e8f0',
+  },
+  ratingBadgeSelected: {
+    backgroundColor: '#0056b3',
+  },
+  ratingBadgeText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 11.5,
+  },
+  ratingBadgeTextDefault: {
+    color: '#475569',
+  },
+  ratingBadgeTextSelected: {
+    color: '#ffffff',
+  },
+  ratingCopy: {
+    flex: 1,
+  },
+  ratingTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 13,
+    color: '#0f172a',
+  },
+  ratingTitleSelected: {
+    color: '#0056b3',
+  },
+  ratingDesc: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1.5,
+  },
+  checkCircleBox: {
+    marginLeft: 8,
+  },
+  labelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 6,
+  },
+  charCount: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11,
+    color: '#94a3b8',
+  },
   noteInput: {
-    minHeight: 70,
+    minHeight: 68,
     borderWidth: 1.2,
     borderRadius: 12,
     borderColor: '#e2e8f0',
@@ -969,152 +1182,280 @@ const styles = StyleSheet.create({
     backgroundColor: '#0056b3',
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 6,
+    marginTop: 4,
     shadowColor: '#0056b3',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.2,
+    shadowOpacity: 0.18,
     shadowRadius: 8,
     elevation: 3,
   },
-  submitBtnContent: { flexDirection: 'row', alignItems: 'center' },
-  submitButtonText: { color: '#ffffff', fontFamily: Typography.fontFamily.bold, fontSize: 14 },
-  disabledButton: { opacity: 0.45, elevation: 0 },
-  savedSection: { marginTop: 22 },
-  savedHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  savedTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  submitBtnContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  submitButtonText: {
+    color: '#ffffff',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 14,
+  },
+  disabledButton: {
+    opacity: 0.45,
+    elevation: 0,
+  },
+  savedSection: {
+    marginTop: 22,
+  },
+  savedHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 12,
+  },
+  savedTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
   savedIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     backgroundColor: '#eff6ff',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  savedTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 15, color: '#0f172a' },
-  savedDate: { fontFamily: Typography.fontFamily.medium, fontSize: 11, color: '#64748b', marginTop: 1 },
+  savedTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 14.5,
+  },
+  savedDate: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 1,
+  },
   countBadge: {
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3.5,
+    borderRadius: 10,
   },
-  countBadgeText: { fontFamily: Typography.fontFamily.bold, fontSize: 11, color: '#0056b3' },
+  countBadgeText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 10.5,
+    color: '#0056b3',
+  },
   emptySavedBox: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 14,
-    padding: 24,
+    padding: 22,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  emptySavedText: { fontFamily: Typography.fontFamily.regular, fontSize: 12, color: '#94a3b8', textAlign: 'center' },
+  emptySavedText: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 12,
+    color: '#94a3b8',
+    textAlign: 'center',
+  },
   savedCard: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e2e8f0',
     borderRadius: 14,
-    padding: 14,
-    marginBottom: 10,
+    padding: 13,
+    marginBottom: 9,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
     shadowOpacity: 0.03,
     shadowRadius: 6,
     elevation: 1,
   },
-  savedCardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  savedCardTop: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 7,
+  },
   timeTag: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#eff6ff',
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
   },
-  timeTagText: { fontFamily: Typography.fontFamily.bold, fontSize: 11, color: '#0056b3' },
-  presencePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: 6 },
-  pillHadir: { backgroundColor: '#f0fdf4' },
-  pillKosong: { backgroundColor: '#fef2f2' },
-  presencePillText: { fontFamily: Typography.fontFamily.bold, fontSize: 10.5 },
-  pillTextHadir: { color: '#16a34a' },
-  pillTextKosong: { color: '#dc2626' },
-  savedSubject: { fontFamily: Typography.fontFamily.bold, fontSize: 14, color: '#0f172a' },
-  savedDetails: { fontFamily: Typography.fontFamily.medium, fontSize: 12, color: '#64748b', marginTop: 2 },
-  savedCardFooter: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  timeTagText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 10.5,
+    color: '#0056b3',
+  },
+  presencePill: {
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  pillHadir: {
+    backgroundColor: '#f0fdf4',
+  },
+  pillKosong: {
+    backgroundColor: '#fef2f2',
+  },
+  presencePillText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 10,
+  },
+  pillTextHadir: {
+    color: '#16a34a',
+  },
+  pillTextKosong: {
+    color: '#dc2626',
+  },
+  savedSubject: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 13.5,
+    color: '#0f172a',
+  },
+  savedDetails: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 11.5,
+    color: '#64748b',
+    marginTop: 2,
+  },
+  savedCardFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 8,
+  },
   ratingBadgeSm: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#fefce8',
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
     borderRadius: 6,
     borderWidth: 1,
     borderColor: '#fef08a',
   },
-  ratingBadgeSmText: { fontFamily: Typography.fontFamily.bold, fontSize: 11, color: '#854d0e' },
-  savedNote: { flex: 1, marginLeft: 10, fontFamily: Typography.fontFamily.regular, fontSize: 11, color: '#64748b', fontStyle: 'italic', textAlign: 'right' },
-  modalRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(15, 23, 42, 0.55)' },
-  pickerCard: {
-    maxHeight: '78%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    padding: 20,
-    paddingBottom: 32,
-    backgroundColor: '#ffffff',
+  ratingBadgeSmText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 10.5,
+    color: '#854d0e',
   },
-  grabHandle: {
-    width: 38,
-    height: 4,
-    borderRadius: 2,
+  savedNote: {
+    flex: 1,
+    marginLeft: 10,
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 10.5,
+    color: '#64748b',
+    fontStyle: 'italic',
+    textAlign: 'right',
+  },
+
+  // Modal BottomSheet Styling Flush ke Ujung Bawah Layar
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'flex-end',
+    margin: 0,
+    padding: 0,
+  },
+  backdropPressable: {
+    ...StyleSheet.absoluteFill,
+  },
+  bottomSheetCard: {
+    width: '100%',
+    backgroundColor: '#ffffff',
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderBottomLeftRadius: 0,
+    borderBottomRightRadius: 0,
+    paddingHorizontal: 20,
+    paddingTop: 8,
+    maxHeight: '84%',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -8 },
+    shadowOpacity: 0.18,
+    shadowRadius: 18,
+    elevation: 32, // Lebih tinggi dari tab bar (elevation 12)
+  },
+  dragHandle: {
+    width: 42,
+    height: 4.5,
+    borderRadius: 3,
     backgroundColor: '#cbd5e1',
     alignSelf: 'center',
     marginBottom: 14,
   },
-  modalHeaderRow: {
+  sheetHeader: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginBottom: 14,
   },
-  modalHeaderTitleGroup: { flexDirection: 'row', alignItems: 'center' },
-  pickerIconCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+  sheetHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  sheetIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
     backgroundColor: '#eff6ff',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
   },
-  pickerTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 16, color: '#0f172a' },
-  modalCloseBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: 15,
+  sheetTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 16,
+    color: '#0f172a',
+  },
+  sheetSubtitle: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11,
+    color: '#64748b',
+    marginTop: 1,
+  },
+  sheetCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: '#f1f5f9',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  searchContainer: {
+  sheetSearchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f8fafc',
     borderWidth: 1,
     borderColor: '#e2e8f0',
-    borderRadius: 10,
+    borderRadius: 11,
     paddingHorizontal: 12,
-    height: 42,
-    marginBottom: 12,
+    height: 40,
+    marginBottom: 10,
   },
-  searchInput: {
+  sheetSearchInput: {
     flex: 1,
     fontFamily: Typography.fontFamily.medium,
-    fontSize: 13,
+    fontSize: 12.5,
     color: '#0f172a',
   },
-  modalScrollView: { maxHeight: 380 },
-  pickerOption: {
-    minHeight: 48,
+  sheetScrollView: {
+    maxHeight: 360,
+  },
+  sheetScrollContent: {
+    paddingBottom: 8,
+  },
+  choiceItem: {
+    minHeight: 46,
     borderWidth: 1,
     borderColor: '#f1f5f9',
     borderRadius: 12,
@@ -1126,31 +1467,89 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     backgroundColor: '#ffffff',
   },
-  pickerOptionSelected: {
+  choiceItemDefault: {
+    backgroundColor: '#ffffff',
+    borderColor: '#f1f5f9',
+  },
+  choiceItemSelected: {
     backgroundColor: '#eff6ff',
     borderColor: '#0056b3',
   },
-  pickerOptionCopy: { flex: 1 },
-  pickerOptionLabel: { fontFamily: Typography.fontFamily.semiBold, fontSize: 13.5 },
-  pickerLabelSelected: { color: '#0056b3', fontFamily: Typography.fontFamily.bold },
-  pickerOptionDetail: { fontFamily: Typography.fontFamily.regular, fontSize: 11, color: '#64748b', marginTop: 2 },
-  modalEmptyBox: {
+  choiceCopy: {
+    flex: 1,
+  },
+  choiceLabel: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 13,
+    color: '#0f172a',
+  },
+  choiceLabelSelected: {
+    color: '#0056b3',
+    fontFamily: Typography.fontFamily.bold,
+  },
+  choiceDetail: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 10.5,
+    color: '#64748b',
+    marginTop: 1.5,
+  },
+  emptySheetBox: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 28,
-    paddingHorizontal: 16,
+    paddingVertical: 24,
+    paddingHorizontal: 14,
   },
-  modalEmptyTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 15, marginBottom: 4 },
-  modalEmptySub: { fontFamily: Typography.fontFamily.regular, fontSize: 12, color: '#64748b', textAlign: 'center', lineHeight: 18, marginBottom: 14 },
-  modalRetryBtn: {
+  emptyIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#eff6ff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+    borderWidth: 1,
+    borderColor: '#dbeafe',
+  },
+  emptySheetTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 15,
+    color: '#0f172a',
+    marginBottom: 4,
+  },
+  emptySheetSub: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11.5,
+    color: '#64748b',
+    textAlign: 'center',
+    lineHeight: 17,
+    marginBottom: 16,
+  },
+  emptyBtnRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  emptyRetryBtn: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
+    backgroundColor: '#0056b3',
     paddingHorizontal: 14,
     paddingVertical: 8,
     borderRadius: 10,
   },
-  modalRetryText: { fontFamily: Typography.fontFamily.bold, fontSize: 12, color: '#0056b3' },
+  emptyRetryBtnText: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 12,
+    color: '#ffffff',
+  },
+  emptyCancelBtn: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#f1f5f9',
+  },
+  emptyCancelBtnText: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 12,
+    color: '#64748b',
+  },
 });
