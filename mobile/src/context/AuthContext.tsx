@@ -51,10 +51,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
           await unregisterPushDevice();
         } catch (error) {
-          console.error('Gagal menghapus perangkat dari pengingat push:', error);
+          console.warn('Gagal menghapus perangkat dari pengingat push:', error);
         }
         await api.post('/logout').catch((error) => {
-          console.error('Gagal mencabut sesi di server:', error);
+          console.warn('Gagal mencabut sesi di server:', error);
         });
       }
     } finally {
@@ -104,7 +104,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           }
         }
       } catch (e) {
-        console.error('Gagal membaca sesi pengguna:', e);
+        console.warn('Gagal membaca sesi pengguna:', e);
       } finally {
         setIsLoading(false);
       }

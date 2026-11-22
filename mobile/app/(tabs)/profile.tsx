@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   ScrollView,
   ActivityIndicator,
   Image,
+  Modal,
+  TextInput,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,17 +17,65 @@ import {
   LogOut,
   Shield,
   BookOpen,
+  Server,
+  RefreshCw,
+  CheckCircle2,
+  AlertCircle,
+  X,
 } from 'lucide-react-native';
+import * as SecureStore from 'expo-secure-store';
+import axios from 'axios';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
+import { SERVER_URL_KEY, API_BASE_URL } from '../../src/services/api';
 
 export default function ProfileScreen() {
   const { user, classes, logout } = useAuth();
   const { colors } = useTheme();
 
   const [loggingOut, setLoggingOut] = useState(false);
+  const [serverModalVisible, setServerModalVisible] = useState(false);
+  const [serverUrlInput, setServerUrlInput] = useState(API_BASE_URL);
+  const [currentServerUrl, setCurrentServerUrl] = useState(API_BASE_URL);
+  const [testStatus, setTestStatus] = useState<{ loading: boolean; success?: boolean; message?: string } | null>(null);
 
+  useEffect(() => {
+    SecureStore.getItemAsync(SERVER_URL_KEY).then((saved) => {
+      if (saved) {
+        setServerUrlInput(saved);
+        setCurrentServerUrl(saved);
+      }
+    });
+  }, []);
+
+  const openServerSettings = () => {
+    setTestStatus(null);
+    setServerModalVisible(true);
+  };
+
+  const handleTestConnection = async () => {
+    const target = serverUrlInput.trim().replace(/\/+$/, '');
+    setTestStatus({ loading: true });
+    try {
+      const res = await axios.get(`${target}/ping`, { timeout: 4000 });
+      setTestStatus({ loading: false, success: true, message: `Terhubung! (Status: ${res.status})` });
+    } catch (e: any) {
+      if (e.response) {
+        setTestStatus({ loading: false, success: true, message: `Terhubung ke API! (Status: ${e.response.status})` });
+      } else {
+        setTestStatus({ loading: false, success: false, message: e.message || 'Koneksi gagal / timeout' });
+      }
+    }
+  };
+
+  const handleSaveServerUrl = async () => {
+    const target = serverUrlInput.trim().replace(/\/+$/, '');
+    await SecureStore.setItemAsync(SERVER_URL_KEY, target);
+    setCurrentServerUrl(target);
+    setServerModalVisible(false);
+    Alert.alert('Berhasil', 'Alamat server backend berhasil disimpan.');
+  };
 
   const handleLogout = () => {
     Alert.alert(
@@ -110,6 +160,26 @@ export default function ProfileScreen() {
           </View>
         </View>
 
+        {/* Server Backend */}
+        <View style={styles.sectionCard}>
+          <View style={styles.sectionHeaderRow}>
+            <Server size={16} color="#0056b3" style={{ marginRight: 6 }} />
+            <Text style={styles.sectionTitle}>Server Backend</Text>
+          </View>
+          <View style={styles.serverInfoBox}>
+            <Text style={styles.serverInfoLabel}>URL Terhubung Saat Ini:</Text>
+            <Text style={styles.serverInfoUrl}>{currentServerUrl}</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.serverConfigBtn}
+            onPress={openServerSettings}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.serverConfigBtnText}>Ubah / Tes Koneksi Server</Text>
+            <RefreshCw size={14} color="#0056b3" />
+          </TouchableOpacity>
+        </View>
+
         {/* Tentang Aplikasi & Sekolah */}
         <View style={styles.aboutCard}>
           <Image
@@ -140,6 +210,95 @@ export default function ProfileScreen() {
           )}
         </TouchableOpacity>
       </ScrollView>
+
+      {/* Modal Pengaturan Server Backend */}
+      <Modal
+        visible={serverModalVisible}
+        animationType="fade"
+        transparent={true}
+        onRequestClose={() => setServerModalVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalHeader}>
+              <View style={styles.modalTitleRow}>
+                <Server size={20} color="#0056b3" style={{ marginRight: 8 }} />
+                <Text style={styles.modalTitle}>Alamat Server Backend</Text>
+              </View>
+              <TouchableOpacity onPress={() => setServerModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
+                <X size={20} color="#64748b" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.modalSubtitle}>
+              Masukkan URL API Laravel di laptop Anda. Pastikan HP dan laptop terhubung ke Wi-Fi yang sama.
+            </Text>
+
+            <View style={styles.serverInputContainer}>
+              <TextInput
+                value={serverUrlInput}
+                onChangeText={setServerUrlInput}
+                placeholder="http://192.168.1.8:8000/api"
+                placeholderTextColor="#94a3b8"
+                autoCapitalize="none"
+                autoCorrect={false}
+                style={styles.serverTextInput}
+              />
+            </View>
+
+            {/* Tombol Preset Cepat */}
+            <View style={styles.presetContainer}>
+              <TouchableOpacity
+                onPress={() => setServerUrlInput('http://192.168.1.8:8000/api')}
+                style={styles.presetChip}
+              >
+                <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.1.8)</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => setServerUrlInput('http://10.0.2.2:8000/api')}
+                style={styles.presetChip}
+              >
+                <Text style={styles.presetChipText}>Emulator (10.0.2.2)</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Status Hasil Tes Koneksi */}
+            {testStatus && (
+              <View style={[styles.testStatusBox, testStatus.success ? styles.testStatusSuccess : styles.testStatusFail]}>
+                {testStatus.loading ? (
+                  <ActivityIndicator size="small" color="#0056b3" />
+                ) : testStatus.success ? (
+                  <CheckCircle2 size={16} color="#16a34a" style={{ marginRight: 6 }} />
+                ) : (
+                  <AlertCircle size={16} color="#dc2626" style={{ marginRight: 6 }} />
+                )}
+                <Text style={[styles.testStatusText, testStatus.success ? styles.testTextSuccess : styles.testTextFail]}>
+                  {testStatus.loading ? 'Sedang mengetes koneksi...' : testStatus.message}
+                </Text>
+              </View>
+            )}
+
+            {/* Action Buttons */}
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                onPress={handleTestConnection}
+                disabled={testStatus?.loading}
+                style={styles.testButton}
+              >
+                <RefreshCw size={15} color="#0056b3" style={{ marginRight: 6 }} />
+                <Text style={styles.testButtonText}>Tes Koneksi</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={handleSaveServerUrl}
+                style={styles.saveButton}
+              >
+                <Text style={styles.saveButtonText}>Simpan</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
     </SafeAreaView>
   );

@@ -81,7 +81,7 @@ export default function HistoryScreen() {
       setPage(pageNumber);
       setLastPage(combinedLastPage);
     } catch (e) {
-      console.error('Gagal mengambil data riwayat:', e);
+      console.warn('Gagal mengambil data riwayat:', e);
     } finally {
       setLoading(false);
       setRefreshing(false);

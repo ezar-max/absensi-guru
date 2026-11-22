@@ -30,6 +30,11 @@ api.interceptors.request.use(async (config) => {
     const customUrl = await SecureStore.getItemAsync(SERVER_URL_KEY);
     if (customUrl && customUrl.trim().length > 0) {
       let serverUrl = customUrl.trim();
+      // Auto-migrate stale IPs ke DEFAULT_API_URL saat ini
+      if (serverUrl.includes('192.168.18.106') || serverUrl.includes('192.168.1.13')) {
+        serverUrl = DEFAULT_API_URL;
+        await SecureStore.setItemAsync(SERVER_URL_KEY, DEFAULT_API_URL);
+      }
       if (!/\/api\/?$/.test(serverUrl)) {
         serverUrl = serverUrl.replace(/\/+$/, '') + '/api';
       }
@@ -43,7 +48,7 @@ api.interceptors.request.use(async (config) => {
       config.headers.Authorization = `Bearer ${token}`;
     }
   } catch (error) {
-    console.error('Gagal mengambil konfigurasi auth/server:', error);
+    console.warn('Gagal mengambil konfigurasi auth/server:', error);
   }
   return config;
 });
