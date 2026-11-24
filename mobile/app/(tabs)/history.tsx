@@ -23,6 +23,7 @@ interface HistoryItem {
   type?: 'penilaian';
   status?: StatusType;
   rating_label?: string;
+  teacher_present?: boolean | null;
   arrived_at?: string | null;
   late_minutes?: number;
   note: string | null;
@@ -63,8 +64,9 @@ export default function HistoryScreen() {
       let combinedData = data;
       let combinedLastPage = last_page;
 
-      if (filter === 'all') {
-        const ratingRes = await api.get(`/teacher-ratings/history?page=${pageNumber}`);
+      if (filter === 'all' || filter === 'kosong') {
+        const ratingFilter = filter === 'kosong' ? '&teacher_present=0' : '';
+        const ratingRes = await api.get(`/teacher-ratings/history?page=${pageNumber}${ratingFilter}`);
         combinedData = [...data, ...ratingRes.data.data].sort((a: HistoryItem, b: HistoryItem) => {
           const dateCompare = b.date.localeCompare(a.date);
           return dateCompare !== 0 ? dateCompare : b.id - a.id;
@@ -118,10 +120,6 @@ export default function HistoryScreen() {
     <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header Elegan */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
-        <View style={styles.aiLabel}>
-          <View style={styles.aiDot} />
-          <Text style={styles.aiLabelText}>SMART HISTORY</Text>
-        </View>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Riwayat Absensi</Text>
         <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
           Catatan kehadiran guru kelas Anda dari hari ke hari
@@ -173,7 +171,7 @@ export default function HistoryScreen() {
         ) : (
           <FlatList
             data={items}
-            keyExtractor={(item) => String(item.id)}
+            keyExtractor={(item) => `${item.type === 'penilaian' ? 'penilaian' : 'absensi'}-${item.id}`}
             contentContainerStyle={styles.listContent}
             showsVerticalScrollIndicator={false}
             refreshControl={
@@ -208,47 +206,56 @@ export default function HistoryScreen() {
                     </View>
                   )}
 
-                  <View style={styles.historyCard}>
-                    <View style={styles.cardInner}>
-                      <View style={styles.cardHeaderRow}>
-                        <View style={styles.timeTag}>
-                          <Clock size={11} color="#0056b3" style={{ marginRight: 4 }} />
-                          <Text style={styles.timeTagText}>
-                            {item.start} - {item.end} ({item.period})
-                          </Text>
-                        </View>
-                        {item.type === 'penilaian' ? (
-                          <View style={styles.ratingTag}>
-                            <Text style={styles.ratingTagText}>{item.rating_label}</Text>
+                  <View style={styles.historyRow}>
+                    <View style={styles.timelineColumn}>
+                      <Text style={styles.timelineTime}>{item.start}</Text>
+                      <View style={styles.timelineDot} />
+                      <View style={styles.timelineLine} />
+                    </View>
+                    <View style={styles.historyCard}>
+                      <View style={styles.cardInner}>
+                        <View style={styles.cardHeaderRow}>
+                          <View style={styles.timeTag}>
+                            <Clock size={11} color="#0056b3" style={{ marginRight: 4 }} />
+                            <Text style={styles.timeTagText}>
+                              {item.end} · {item.period}
+                            </Text>
                           </View>
-                        ) : (
-                          <StatusChip status={item.status as StatusType} lateMinutes={item.late_minutes ?? 0} />
-                        )}
-                      </View>
-
-                      <Text style={styles.subjectText}>{item.subject}</Text>
-
-                      <View style={styles.teacherRow}>
-                        <User size={13} color="#64748b" style={{ marginRight: 5 }} />
-                        <Text style={styles.teacherText}>{item.teacher}</Text>
-                      </View>
-
-                      {item.note && (
-                        <View style={styles.noteBox}>
-                          <MessageSquare size={12} color="#64748b" style={{ marginRight: 5, marginTop: 2 }} />
-                          <Text style={styles.noteText}>"{item.note}"</Text>
+                          {item.type === 'penilaian' ? (
+                            <View style={styles.ratingTag}>
+                              <Text style={styles.ratingTagText}>
+                                {item.teacher_present === false ? 'Tidak hadir' : item.rating_label}
+                              </Text>
+                            </View>
+                          ) : (
+                            <StatusChip status={item.status as StatusType} lateMinutes={item.late_minutes ?? 0} />
+                          )}
                         </View>
-                      )}
 
-                      <View style={styles.cardFooter}>
-                        <Text style={styles.footerRecorded}>
-                          Dicatat oleh: <Text style={{ fontFamily: Typography.fontFamily.semiBold }}>{item.recorded_by}</Text>
-                        </Text>
-                        {item.arrived_at && (
-                          <Text style={styles.footerArrived}>
-                            Tiba: {item.arrived_at.substring(0, 5)} WIB
-                          </Text>
+                        <Text style={styles.subjectText}>{item.subject}</Text>
+
+                        <View style={styles.teacherRow}>
+                          <User size={13} color="#64748b" style={{ marginRight: 5 }} />
+                          <Text style={styles.teacherText}>{item.teacher}</Text>
+                        </View>
+
+                        {item.note && (
+                          <View style={styles.noteBox}>
+                            <MessageSquare size={12} color="#64748b" style={{ marginRight: 5, marginTop: 2 }} />
+                            <Text style={styles.noteText}>"{item.note}"</Text>
+                          </View>
                         )}
+
+                        <View style={styles.cardFooter}>
+                          <Text style={styles.footerRecorded}>
+                            Dicatat oleh: <Text style={{ fontFamily: Typography.fontFamily.semiBold }}>{item.recorded_by}</Text>
+                          </Text>
+                          {item.arrived_at && (
+                            <Text style={styles.footerArrived}>
+                              Tiba: {item.arrived_at.substring(0, 5)} WIB
+                            </Text>
+                          )}
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -270,33 +277,14 @@ const styles = StyleSheet.create({
     backgroundColor: '#ffffff',
     paddingHorizontal: 20,
     paddingTop: 16,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    paddingBottom: 16,
+    borderBottomLeftRadius: 24,
+    borderBottomRightRadius: 24,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.03,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  aiLabel: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    marginBottom: 4,
-  },
-  aiDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#22d3ee',
-    marginRight: 6,
-  },
-  aiLabelText: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 9,
-    letterSpacing: 1.1,
-    color: '#0891b2',
+    shadowOpacity: 0.07,
+    shadowRadius: 12,
+    elevation: 3,
   },
   headerTitle: {
     fontFamily: Typography.fontFamily.bold,
@@ -315,9 +303,9 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   filterChip: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+    paddingVertical: 7,
+    paddingHorizontal: 14,
+    borderRadius: 14,
     backgroundColor: '#f1f5f9',
     borderWidth: 1,
     borderColor: '#e2e8f0',
@@ -353,9 +341,13 @@ const styles = StyleSheet.create({
   dateHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    alignSelf: 'flex-start',
     marginTop: 8,
     marginBottom: 10,
-    paddingHorizontal: 4,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+    borderRadius: 12,
+    backgroundColor: '#eaf3ff',
   },
   dateHeaderText: {
     fontFamily: Typography.fontFamily.bold,
@@ -364,11 +356,12 @@ const styles = StyleSheet.create({
     letterSpacing: 0.2,
   },
   historyCard: {
+    flex: 1,
     backgroundColor: '#ffffff',
-    borderRadius: Radius.card,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: '#f1f5f9',
-    marginBottom: 10,
+    marginBottom: 0,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.03,
@@ -380,6 +373,11 @@ const styles = StyleSheet.create({
   cardInner: {
     padding: 14,
   },
+  historyRow: { flexDirection: 'row', alignItems: 'stretch', marginBottom: 12 },
+  timelineColumn: { width: 42, alignItems: 'center', paddingTop: 15 },
+  timelineTime: { color: '#0056b3', fontFamily: Typography.fontFamily.bold, fontSize: 10 },
+  timelineDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#f97316', marginTop: 8, borderWidth: 2, borderColor: '#ffedd5' },
+  timelineLine: { width: 2, flex: 1, minHeight: 18, backgroundColor: '#cfe3fb', marginTop: 5, borderRadius: 1 },
   cardHeaderRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -389,10 +387,10 @@ const styles = StyleSheet.create({
   timeTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
-    paddingVertical: 3,
-    paddingHorizontal: 7,
-    borderRadius: 6,
+    backgroundColor: '#eaf3ff',
+    paddingVertical: 5,
+    paddingHorizontal: 8,
+    borderRadius: 9,
   },
   timeTagText: {
     fontFamily: Typography.fontFamily.medium,
@@ -400,17 +398,17 @@ const styles = StyleSheet.create({
     color: '#0056b3',
   },
   ratingTag: {
-    backgroundColor: '#ede9fe',
-    borderRadius: 12,
+    backgroundColor: '#fff7ed',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#ddd6fe',
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderColor: '#fed7aa',
+    paddingHorizontal: 9,
+    paddingVertical: 5,
   },
   ratingTagText: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 11,
-    color: '#6d28d9',
+    color: '#c2410c',
   },
   subjectText: {
     fontFamily: Typography.fontFamily.bold,

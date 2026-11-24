@@ -221,7 +221,12 @@ export default function TeacherRatingScreen() {
   const selectedSubject = subjects.find((item) => item.id === subjectId);
   const selectedTeacher = teachers.find((item) => item.id === teacherId);
   const subjectTeachers = teachers.filter((teacher) => teacher.subject_ids.includes(subjectId ?? -1));
-  const savedEntries = todayEntries.filter((entry) => entry.rating !== null);
+  const savedEntries = todayEntries.filter((entry) => entry.evaluation_id !== null);
+  const hasRequiredDetail = teacherPresent === true
+    ? Boolean(rating)
+    : teacherPresent === false
+      ? Boolean(note.trim())
+      : false;
 
   const availableMajors = useMemo(
     () => Array.from(new Set(classes.map((item) => item.major.trim() || 'Umum'))).sort(),
@@ -234,8 +239,7 @@ export default function TeacherRatingScreen() {
     && periodId
     && subjectId
     && teacherId
-    && rating
-    && teacherPresent !== null
+    && hasRequiredDetail
     && activePeriodId === periodId
     && !holiday
     && !saving
@@ -314,7 +318,7 @@ export default function TeacherRatingScreen() {
   };
 
   const submitRating = async () => {
-    if (!canSubmit || !classId || !periodId || !subjectId || !teacherId || !rating || teacherPresent === null) {
+    if (!canSubmit || !classId || !periodId || !subjectId || !teacherId || teacherPresent === null) {
       return;
     }
 
@@ -325,7 +329,7 @@ export default function TeacherRatingScreen() {
         period_id: periodId,
         subject_id: subjectId,
         teacher_id: teacherId,
-        rating,
+        rating: teacherPresent ? rating : null,
         teacher_present: teacherPresent,
         note: note.trim() || null,
       });
@@ -406,8 +410,7 @@ export default function TeacherRatingScreen() {
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
             <View style={styles.categoryPill}>
-              <View style={styles.categoryDot} />
-              <Text style={styles.categoryText}>EVALUASI PEMBELAJARAN</Text>
+            
             </View>
             <View style={styles.datePill}>
               <CalendarDays size={12} color="#0056b3" style={{ marginRight: 4 }} />
@@ -429,6 +432,13 @@ export default function TeacherRatingScreen() {
             </View>
           ) : (
             <>
+              <View style={styles.formStepHeader}>
+                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>01</Text></View>
+                <View>
+                  <Text style={styles.stepTitle}>Atur jadwal</Text>
+                  <Text style={styles.stepSubtitle}>Pilih kelas, waktu, dan mata pelajaran</Text>
+                </View>
+              </View>
               {renderSelectField(
                 'Jurusan',
                 major ?? undefined,
@@ -458,6 +468,13 @@ export default function TeacherRatingScreen() {
                 'subject',
                 <BookOpen size={16} color={selectedSubject ? '#0056b3' : '#64748b'} />
               )}
+              <View style={[styles.formStepHeader, styles.nextFormStep]}>
+                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>02</Text></View>
+                <View>
+                  <Text style={styles.stepTitle}>Tentukan kehadiran</Text>
+                  <Text style={styles.stepSubtitle}>Pilih guru dan status kehadirannya</Text>
+                </View>
+              </View>
               {renderSelectField(
                 'Guru Pengampu',
                 selectedTeacher?.name,
@@ -495,7 +512,10 @@ export default function TeacherRatingScreen() {
 
                   <TouchableOpacity
                     activeOpacity={0.8}
-                    onPress={() => setTeacherPresent(false)}
+                    onPress={() => {
+                      setTeacherPresent(false);
+                      setRating(null);
+                    }}
                     style={[
                       styles.presenceBtn,
                       teacherPresent === false ? styles.presenceBtnKosongActive : styles.presenceBtnDefault,
@@ -549,57 +569,77 @@ export default function TeacherRatingScreen() {
                 </View>
               ) : null}
 
-              {/* Kriteria Penilaian */}
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.fieldLabel, { color: colors.text }]}>Kriteria Penilaian</Text>
-                <View style={styles.ratingList}>
-                  {ratingOptions.map((option) => {
-                    const isSelected = rating === option.value;
-                    return (
-                      <TouchableOpacity
-                        key={option.value}
-                        activeOpacity={0.8}
-                        onPress={() => setRating(option.value)}
-                        style={[
-                          styles.ratingCard,
-                          isSelected ? styles.ratingCardSelected : styles.ratingCardDefault,
-                        ]}
-                      >
-                        <View style={styles.ratingLeft}>
-                          <View style={[styles.ratingBadge, isSelected ? styles.ratingBadgeSelected : styles.ratingBadgeDefault]}>
-                            <Star size={12} color={isSelected ? '#ffffff' : '#64748b'} fill={isSelected ? '#ffffff' : 'none'} />
-                            <Text style={[styles.ratingBadgeText, isSelected ? styles.ratingBadgeTextSelected : styles.ratingBadgeTextDefault]}>
-                              {option.value}
-                            </Text>
-                          </View>
-                          <View style={styles.ratingCopy}>
-                            <Text style={[styles.ratingTitle, isSelected && styles.ratingTitleSelected]}>
-                              {option.label}
-                            </Text>
-                            <Text style={styles.ratingDesc}>{option.criteria}</Text>
-                          </View>
-                        </View>
-                        {isSelected && (
-                          <View style={styles.checkCircleBox}>
-                            <CheckCircle2 size={18} color="#0056b3" />
-                          </View>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
+              <View style={[styles.formStepHeader, styles.nextFormStep]}>
+                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>03</Text></View>
+                <View>
+                  <Text style={styles.stepTitle}>Lengkapi penilaian</Text>
+                  <Text style={styles.stepSubtitle}>Isi nilai atau catatan sesuai kehadiran</Text>
                 </View>
               </View>
+
+              {teacherPresent === true ? (
+                <View style={styles.fieldGroup}>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>Kriteria Penilaian (Wajib)</Text>
+                  <View style={styles.ratingList}>
+                    {ratingOptions.map((option) => {
+                      const isSelected = rating === option.value;
+                      return (
+                        <TouchableOpacity
+                          key={option.value}
+                          activeOpacity={0.8}
+                          onPress={() => setRating(option.value)}
+                          style={[
+                            styles.ratingCard,
+                            isSelected ? styles.ratingCardSelected : styles.ratingCardDefault,
+                          ]}
+                        >
+                          <View style={styles.ratingLeft}>
+                            <View style={[styles.ratingBadge, isSelected ? styles.ratingBadgeSelected : styles.ratingBadgeDefault]}>
+                              <Star size={12} color={isSelected ? '#ffffff' : '#64748b'} fill={isSelected ? '#ffffff' : 'none'} />
+                              <Text style={[styles.ratingBadgeText, isSelected ? styles.ratingBadgeTextSelected : styles.ratingBadgeTextDefault]}>
+                                {option.value}
+                              </Text>
+                            </View>
+                            <View style={styles.ratingCopy}>
+                              <Text style={[styles.ratingTitle, isSelected && styles.ratingTitleSelected]}>
+                                {option.label}
+                              </Text>
+                              <Text style={styles.ratingDesc}>{option.criteria}</Text>
+                            </View>
+                          </View>
+                          {isSelected && (
+                            <View style={styles.checkCircleBox}>
+                              <CheckCircle2 size={18} color="#0056b3" />
+                            </View>
+                          )}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              ) : teacherPresent === false ? (
+                <View style={[styles.notice, styles.noticeInfo]}>
+                  <AlertCircle size={15} color="#0056b3" />
+                  <Text style={styles.noticeInfoText}>
+                    Nilai tidak perlu diisi. Catatan wajib menjelaskan ketidakhadiran guru.
+                  </Text>
+                </View>
+              ) : null}
 
               {/* Catatan Tambahan */}
               <View style={styles.fieldGroup}>
                 <View style={styles.labelRow}>
-                  <Text style={[styles.fieldLabel, { color: colors.text }]}>Catatan (Opsional)</Text>
+                  <Text style={[styles.fieldLabel, { color: colors.text }]}>
+                    Catatan ({teacherPresent === false ? 'Wajib' : 'Opsional'})
+                  </Text>
                   <Text style={styles.charCount}>{note.length}/500</Text>
                 </View>
                 <TextInput
                   value={note}
                   onChangeText={setNote}
-                  placeholder="Tambahkan catatan keterangan mengajar..."
+                  placeholder={teacherPresent === false
+                    ? 'Jelaskan alasan atau keterangan guru tidak hadir...'
+                    : 'Tambahkan catatan keterangan mengajar...'}
                   placeholderTextColor="#94a3b8"
                   multiline
                   maxLength={500}
@@ -678,7 +718,9 @@ export default function TeacherRatingScreen() {
                 <View style={styles.savedCardFooter}>
                   <View style={styles.ratingBadgeSm}>
                     <Star size={11} color="#ca8a04" fill="#ca8a04" style={{ marginRight: 4 }} />
-                    <Text style={styles.ratingBadgeSmText}>{entry.rating_label || entry.rating}</Text>
+                    <Text style={styles.ratingBadgeSmText}>
+                      {entry.rating_label || entry.rating || (entry.teacher_present === false ? 'Tidak dinilai' : '—')}
+                    </Text>
                   </View>
                   {entry.note && (
                     <Text style={styles.savedNote} numberOfLines={1}>"{entry.note}"</Text>
@@ -862,30 +904,30 @@ const styles = StyleSheet.create({
   categoryPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#fff7ed',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: '#dbeafe',
+    borderColor: '#fed7aa',
   },
   categoryDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#0056b3',
+    backgroundColor: '#f97316',
     marginRight: 6,
   },
   categoryText: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 9.5,
     letterSpacing: 1.1,
-    color: '#0056b3',
+    color: '#c2410c',
   },
   datePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
+    backgroundColor: '#f0f7ff',
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 8,
@@ -912,14 +954,14 @@ const styles = StyleSheet.create({
   formCard: {
     backgroundColor: '#ffffff',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 20,
+    borderColor: '#dce8f6',
+    borderRadius: 24,
     padding: 18,
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.04,
-    shadowRadius: 10,
-    elevation: 2,
+    shadowOpacity: 0.07,
+    shadowRadius: 16,
+    elevation: 3,
   },
   loadingContainer: {
     paddingVertical: 36,
@@ -932,6 +974,12 @@ const styles = StyleSheet.create({
     color: '#64748b',
     marginTop: 10,
   },
+  formStepHeader: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 15 },
+  nextFormStep: { marginTop: 6 },
+  stepNumber: { width: 34, height: 34, borderRadius: 12, backgroundColor: '#fff0e4', alignItems: 'center', justifyContent: 'center' },
+  stepNumberText: { color: '#c2410c', fontFamily: Typography.fontFamily.bold, fontSize: 11 },
+  stepTitle: { color: '#0f172a', fontFamily: Typography.fontFamily.bold, fontSize: 13 },
+  stepSubtitle: { color: '#64748b', fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 2 },
   fieldGroup: {
     marginBottom: 13,
   },
@@ -943,7 +991,7 @@ const styles = StyleSheet.create({
   selectField: {
     minHeight: 48,
     borderWidth: 1.2,
-    borderRadius: 12,
+    borderRadius: 14,
     paddingHorizontal: 12,
     flexDirection: 'row',
     alignItems: 'center',
@@ -990,8 +1038,8 @@ const styles = StyleSheet.create({
   },
   presenceBtn: {
     flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
+    minHeight: 48,
+    borderRadius: 14,
     borderWidth: 1.2,
     paddingHorizontal: 10,
     flexDirection: 'row',
@@ -1090,8 +1138,8 @@ const styles = StyleSheet.create({
   },
   ratingCard: {
     borderWidth: 1.2,
-    borderRadius: 12,
-    padding: 11,
+    borderRadius: 16,
+    padding: 12,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1101,7 +1149,7 @@ const styles = StyleSheet.create({
     borderColor: '#e2e8f0',
   },
   ratingCardSelected: {
-    backgroundColor: '#eff6ff',
+    backgroundColor: '#eaf3ff',
     borderColor: '#0056b3',
   },
   ratingLeft: {
@@ -1177,8 +1225,8 @@ const styles = StyleSheet.create({
     color: '#0f172a',
   },
   submitButton: {
-    height: 48,
-    borderRadius: 12,
+    height: 52,
+    borderRadius: 16,
     backgroundColor: '#0056b3',
     alignItems: 'center',
     justifyContent: 'center',

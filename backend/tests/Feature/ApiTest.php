@@ -40,6 +40,7 @@ class ApiTest extends TestCase
             'password' => bcrypt('secret123'),
             'role' => 'secretary',
             'is_active' => true,
+            'must_change_password' => false,
         ]);
         $this->class->secretaries()->attach($this->secretary->id);
 
@@ -49,6 +50,7 @@ class ApiTest extends TestCase
             'password' => bcrypt('secret123'),
             'role' => 'secretary',
             'is_active' => false,
+            'must_change_password' => false,
         ]);
 
         $this->admin = User::create([
@@ -94,11 +96,46 @@ class ApiTest extends TestCase
         $response->assertStatus(200)
             ->assertJsonStructure([
                 'token',
-                'user' => ['id', 'name', 'email', 'role'],
+                'user' => ['id', 'name', 'email', 'role', 'must_change_password'],
                 'classes' => [['id', 'name']],
             ]);
 
         $this->assertEquals('X-1', $response->json('classes.0.name'));
+    }
+
+    public function test_first_login_requires_password_change_and_protects_app_routes(): void
+    {
+        $this->secretary->update(['must_change_password' => true]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->postJson('/api/login', [
+            'email' => 'sekretaris@test.com',
+            'password' => 'secret123',
+        ])->assertStatus(200)
+            ->assertJsonPath('user.must_change_password', true);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/attendance/today')
+            ->assertStatus(403)
+            ->assertJsonPath('must_change_password', true);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/change-password', [
+                'new_password' => 'password-baru',
+                'new_password_confirmation' => 'password-baru',
+            ])
+            ->assertStatus(200)
+            ->assertJsonPath('must_change_password', false);
+
+        $this->assertDatabaseHas('users', [
+            'id' => $this->secretary->id,
+            'must_change_password' => false,
+        ]);
+        $this->assertTrue(password_verify('password-baru', $this->secretary->fresh()->password));
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/attendance/today')
+            ->assertStatus(200);
     }
 
     public function test_login_success_with_username_or_nis_for_secretary(): void

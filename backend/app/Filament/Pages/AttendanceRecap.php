@@ -141,7 +141,9 @@ class AttendanceRecap extends Page
                 ? 'Belum dicatat'
                 : ($evaluation->teacher_present ? 'Guru masuk' : 'Guru tidak masuk'),
             'teacher_present' => $evaluation->teacher_present,
-            'rating' => $ratingLabels[$evaluation->rating] ?? $evaluation->rating,
+            'rating' => $evaluation->rating === null
+                ? 'Tidak dinilai'
+                : ($ratingLabels[$evaluation->rating] ?? $evaluation->rating),
             'note' => $evaluation->note,
             'recorded_by' => $evaluation->recordedBy?->name ?? '-',
         ]);

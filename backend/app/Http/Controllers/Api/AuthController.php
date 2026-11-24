@@ -80,8 +80,41 @@ class AuthController extends Controller
                 'nis' => $user->nis,
                 'email' => $user->email,
                 'role' => $user->role,
+                'must_change_password' => $user->must_change_password,
             ],
             'classes' => $classes,
+        ]);
+    }
+
+    /**
+     * Set a new password for the authenticated mobile user.
+     */
+    public function changePassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'new_password' => 'required|string|min:8|confirmed',
+        ], [
+            'new_password.required' => 'Kata sandi baru wajib diisi.',
+            'new_password.min' => 'Kata sandi minimal 8 karakter.',
+            'new_password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        $user = $request->user();
+        $user->update([
+            'password' => $validated['new_password'],
+            'must_change_password' => false,
+        ]);
+
+        AuditLog::log(
+            actor: $user,
+            action: 'change_password',
+            tableName: 'users',
+            recordId: $user->id
+        );
+
+        return response()->json([
+            'message' => 'Kata sandi berhasil diubah.',
+            'must_change_password' => false,
         ]);
     }
 

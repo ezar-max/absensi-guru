@@ -29,7 +29,7 @@ class TeacherEvaluation extends Model
         [
             'value' => 'kurang',
             'label' => 'Kurang',
-            'criteria' => 'Kelas kosong atau guru tidak hadir',
+            'criteria' => 'Pembelajaran tidak berlangsung sesuai rencana',
         ],
     ];
 

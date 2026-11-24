@@ -46,7 +46,8 @@ Autentikasi akun sekretaris kelas. Role `admin` dan akun nonaktif ditolak.
     "id": 2,
     "name": "Sekretaris Utama (Siti Aisyah)",
     "email": "sekretaris1@sekolah.test",
-    "role": "secretary"
+    "role": "secretary",
+    "must_change_password": true
   },
   "classes": [
     {
@@ -54,6 +55,33 @@ Autentikasi akun sekretaris kelas. Role `admin` dan akun nonaktif ditolak.
       "name": "X IPA 1"
     }
   ]
+}
+```
+
+Jika `user.must_change_password` bernilai `true`, aplikasi wajib mengarahkan pengguna
+untuk mengganti kata sandi sebelum mengakses fitur lain. Selama status tersebut aktif,
+API fitur akan mengembalikan `403`; `/api/logout` dan `/api/change-password` tetap tersedia.
+
+## 1.1 POST `/api/change-password`
+Mengganti kata sandi pengguna yang sudah login. Kata sandi baru minimal 8 karakter.
+Setelah berhasil, pengguna boleh mengaktifkan biometrik pada perangkat atau melewatinya.
+
+### Header
+`Authorization: Bearer <token>`
+
+### Request Body
+```json
+{
+  "new_password": "kata-sandi-baru",
+  "new_password_confirmation": "kata-sandi-baru"
+}
+```
+
+### Response Sukses (200 OK)
+```json
+{
+  "message": "Kata sandi berhasil diubah.",
+  "must_change_password": false
 }
 ```
 

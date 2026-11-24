@@ -1,0 +1,12 @@
+# Root gitignore
+backend/vendor/
+backend/.env
+mobile/node_modules/
+mobile/.expo/
+mobile/android/build/
+mobile/android/.cxx/
+mobile/android/.gradle/
+mobile/android/local.properties
+*.log
+.DS_Store
+Thumbs.db

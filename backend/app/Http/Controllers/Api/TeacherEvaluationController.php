@@ -70,7 +70,9 @@ class TeacherEvaluationController extends Controller
                 'subject' => $evaluation?->subject?->name ?? $schedule->subject->name,
                 'teacher' => $evaluation?->teacher?->name ?? $schedule->teacher->name,
                 'rating' => $evaluation?->rating,
-                'rating_label' => $evaluation ? ($ratingLabels[$evaluation->rating] ?? $evaluation->rating) : null,
+                'rating_label' => $evaluation?->rating === null
+                    ? ($evaluation?->teacher_present === false ? 'Tidak dinilai' : null)
+                    : ($ratingLabels[$evaluation->rating] ?? $evaluation->rating),
                 'teacher_present' => $evaluation?->teacher_present,
                 'note' => $evaluation?->note,
                 'created_at' => $evaluation?->created_at?->toIso8601String(),
@@ -95,7 +97,9 @@ class TeacherEvaluationController extends Controller
                 'subject' => $evaluation->subject->name,
                 'teacher' => $evaluation->teacher->name,
                 'rating' => $evaluation->rating,
-                'rating_label' => $ratingLabels[$evaluation->rating] ?? $evaluation->rating,
+                'rating_label' => $evaluation->rating === null
+                    ? 'Tidak dinilai'
+                    : ($ratingLabels[$evaluation->rating] ?? $evaluation->rating),
                 'teacher_present' => $evaluation->teacher_present,
                 'note' => $evaluation->note,
                 'created_at' => $evaluation->created_at?->toIso8601String(),
@@ -128,9 +132,12 @@ class TeacherEvaluationController extends Controller
         $user = $request->user();
         abort_unless($user->isSecretary(), 403);
 
+        $filters = $request->validate([
+            'teacher_present' => 'sometimes|boolean',
+        ]);
         $classIds = $user->classes()->pluck('classes.id');
 
-        $paginator = TeacherEvaluation::query()
+        $query = TeacherEvaluation::query()
             ->with([
                 'schoolClass:id,name',
                 'period:id,label,start_time,end_time',
@@ -138,8 +145,13 @@ class TeacherEvaluationController extends Controller
                 'teacher:id,name',
                 'recordedBy:id,name',
             ])
-            ->whereIn('class_id', $classIds)
-            ->orderByDesc('date')
+            ->whereIn('class_id', $classIds);
+
+        if (array_key_exists('teacher_present', $filters)) {
+            $query->where('teacher_present', $request->boolean('teacher_present'));
+        }
+
+        $paginator = $query->orderByDesc('date')
             ->orderByDesc('id')
             ->paginate(30);
 
@@ -153,7 +165,9 @@ class TeacherEvaluationController extends Controller
                 'date' => $evaluation->date->toDateString(),
                 'type' => 'penilaian',
                 'rating' => $evaluation->rating,
-                'rating_label' => $ratings[$evaluation->rating] ?? $evaluation->rating,
+                'rating_label' => $evaluation->rating === null
+                    ? 'Tidak dinilai'
+                    : ($ratings[$evaluation->rating] ?? $evaluation->rating),
                 'teacher_present' => $evaluation->teacher_present,
                 'note' => $evaluation->note,
                 'class' => $evaluation->schoolClass?->name ?? '',
@@ -230,11 +244,22 @@ class TeacherEvaluationController extends Controller
             'period_id' => 'required|integer|exists:periods,id',
             'subject_id' => 'required|integer|exists:subjects,id',
             'teacher_id' => 'required|integer|exists:teachers,id',
-            'rating' => ['required', Rule::in(array_column(TeacherEvaluation::RATINGS, 'value'))],
+            'rating' => [
+                Rule::requiredIf(fn () => $request->boolean('teacher_present')),
+                'nullable',
+                Rule::in(array_column(TeacherEvaluation::RATINGS, 'value')),
+            ],
             'teacher_present' => 'required|boolean',
-            'note' => 'nullable|string|max:500',
+            'note' => [
+                Rule::requiredIf(fn () => $request->has('teacher_present') && !$request->boolean('teacher_present')),
+                'nullable',
+                'string',
+                'max:500',
+            ],
         ], [
+            'rating.required' => 'Nilai wajib diisi jika guru hadir.',
             'rating.in' => 'Kriteria penilaian tidak valid.',
+            'note.required' => 'Catatan wajib diisi jika guru tidak hadir.',
         ]);
 
         $now = Carbon::now(config('app.timezone'));
@@ -289,7 +314,7 @@ class TeacherEvaluationController extends Controller
         $values = [
             'subject_id' => $validated['subject_id'],
             'teacher_id' => $validated['teacher_id'],
-            'rating' => $validated['rating'],
+            'rating' => $validated['teacher_present'] ? $validated['rating'] : null,
             'teacher_present' => $validated['teacher_present'],
             'note' => $validated['note'] ?? null,
         ];

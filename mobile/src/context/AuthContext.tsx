@@ -1,8 +1,9 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
-import { api, setUnauthorizedCallback, TOKEN_KEY, USER_KEY, CLASSES_KEY } from '../services/api';
+import { api, setUnauthorizedCallback, setPasswordChangeRequiredCallback, TOKEN_KEY, USER_KEY, CLASSES_KEY } from '../services/api';
 import { registerPushDevice, unregisterPushDevice } from '../services/pushNotifications';
+import { getAppLockEnabled, setAppLockEnabled as saveAppLockEnabled } from '../services/biometrics';
 
 export interface User {
   id: number;
@@ -10,6 +11,7 @@ export interface User {
   nis?: string;
   email?: string;
   role: string;
+  must_change_password: boolean;
 }
 
 export interface SchoolClass {
@@ -22,7 +24,12 @@ interface AuthContextType {
   classes: SchoolClass[];
   token: string | null;
   isLoading: boolean;
+  passwordSetupPending: boolean;
+  appLockEnabled: boolean;
   login: (email: string, password: string, device?: string) => Promise<void>;
+  changePassword: (password: string) => Promise<void>;
+  completePasswordSetup: () => Promise<void>;
+  setAppLockEnabled: (enabled: boolean) => Promise<void>;
   logout: () => Promise<void>;
 }
 
@@ -31,7 +38,12 @@ const AuthContext = createContext<AuthContextType>({
   classes: [],
   token: null,
   isLoading: true,
+  passwordSetupPending: false,
+  appLockEnabled: false,
   login: async () => {},
+  changePassword: async () => {},
+  completePasswordSetup: async () => {},
+  setAppLockEnabled: async () => {},
   logout: async () => {},
 });
 
@@ -40,7 +52,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [classes, setClasses] = useState<SchoolClass[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [passwordSetupPending, setPasswordSetupPending] = useState(false);
+  const [appLockEnabled, setAppLockEnabledState] = useState(false);
   const logoutInProgress = useRef(false);
+
+  const setAppLockEnabled = async (enabled: boolean) => {
+    await saveAppLockEnabled(enabled);
+    setAppLockEnabledState(enabled);
+  };
 
   const logout = async () => {
     if (logoutInProgress.current) return;
@@ -64,16 +83,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setUser(null);
       setClasses([]);
       setToken(null);
+      setPasswordSetupPending(false);
       logoutInProgress.current = false;
     }
   };
 
   useEffect(() => {
     setUnauthorizedCallback(logout);
-  }, [token]);
+    setPasswordChangeRequiredCallback(() => {
+      if (!user || user.must_change_password) return;
+      const updatedUser = { ...user, must_change_password: true };
+      setUser(updatedUser);
+      void SecureStore.setItemAsync(USER_KEY, JSON.stringify(updatedUser)).catch((error) => {
+        console.warn('Gagal menyimpan status wajib ganti kata sandi:', error);
+      });
+    });
+  }, [token, user]);
 
   useEffect(() => {
-    if (!user || !token) return;
+    if (!user || !token || user.must_change_password || passwordSetupPending) return;
 
     const registerDevice = () => {
       void registerPushDevice().catch((error) => {
@@ -87,18 +115,26 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     });
 
     return () => subscription.remove();
-  }, [user?.id, token]);
+  }, [user?.id, token, user?.must_change_password, passwordSetupPending]);
 
   useEffect(() => {
     const loadStoredAuth = async () => {
       try {
+        setAppLockEnabledState(await getAppLockEnabled());
         const storedToken = await SecureStore.getItemAsync(TOKEN_KEY);
         const storedUser = await SecureStore.getItemAsync(USER_KEY);
         const storedClasses = await SecureStore.getItemAsync(CLASSES_KEY);
 
         if (storedToken && storedUser) {
+          const parsedUser = JSON.parse(storedUser) as User;
+          const normalizedUser: User = {
+            ...parsedUser,
+            must_change_password: parsedUser.must_change_password ?? true,
+          };
+
           setToken(storedToken);
-          setUser(JSON.parse(storedUser));
+          setUser(normalizedUser);
+          await SecureStore.setItemAsync(USER_KEY, JSON.stringify(normalizedUser));
           if (storedClasses) {
             setClasses(JSON.parse(storedClasses));
           }
@@ -126,8 +162,39 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setClasses(receivedClasses || []);
   };
 
+  const changePassword = async (password: string) => {
+    if (!user) throw new Error('Sesi pengguna tidak ditemukan.');
+
+    await api.post('/change-password', {
+      new_password: password,
+      new_password_confirmation: password,
+    });
+
+    await setAppLockEnabled(false);
+    const updatedUser = { ...user, must_change_password: false };
+    await SecureStore.setItemAsync(USER_KEY, JSON.stringify(updatedUser));
+    setUser(updatedUser);
+    setPasswordSetupPending(true);
+  };
+
+  const completePasswordSetup = async () => {
+    setPasswordSetupPending(false);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, classes, token, isLoading, login, logout }}>
+    <AuthContext.Provider value={{
+      user,
+      classes,
+      token,
+      isLoading,
+      passwordSetupPending,
+      appLockEnabled,
+      login,
+      changePassword,
+      completePasswordSetup,
+      setAppLockEnabled,
+      logout,
+    }}>
       {children}
     </AuthContext.Provider>
   );

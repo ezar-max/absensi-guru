@@ -45,16 +45,16 @@ export const StatusChip: React.FC<StatusChipProps> = ({ status, lateMinutes = 0 
     case 'izin':
       label = 'Izin';
       Icon = Info;
-      textColor = '#4f46e5';
-      bgColor = '#eef2ff';
-      borderColor = '#c7d2fe';
+      textColor = '#0056b3';
+      bgColor = '#eaf3ff';
+      borderColor = '#bfdbfe';
       break;
     case 'sakit':
       label = 'Sakit';
       Icon = Info;
-      textColor = '#7c3aed';
-      bgColor = '#f5f3ff';
-      borderColor = '#ddd6fe';
+      textColor = '#0e7490';
+      bgColor = '#ecfeff';
+      borderColor = '#a5f3fc';
       break;
     case 'dinas':
       label = 'Tugas Dinas';

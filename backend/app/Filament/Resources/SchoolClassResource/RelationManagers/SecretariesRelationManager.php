@@ -33,8 +33,10 @@ class SecretariesRelationManager extends RelationManager
                     ->label('Kata Sandi')
                     ->password()
                     ->dehydrated(fn ($state) => filled($state))
+                    ->afterStateUpdated(fn (Forms\Set $set, $state) => filled($state) ? $set('must_change_password', true) : null)
                     ->required(fn (string $context): bool => $context === 'create')
                     ->maxLength(255),
+                Forms\Components\Hidden::make('must_change_password')->default(true),
                 Forms\Components\Hidden::make('role')->default('secretary'),
                 Forms\Components\Toggle::make('is_active')
                     ->label('Aktif')

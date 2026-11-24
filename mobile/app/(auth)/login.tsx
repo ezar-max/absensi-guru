@@ -94,7 +94,7 @@ export default function LoginScreen() {
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      <View style={[styles.rootContainer, { backgroundColor: '#f8fafc' }]}>
+      <View style={[styles.rootContainer, { backgroundColor: '#f3f8ff' }]}>
         <StatusBar style="dark" />
 
         {/* Top Decorative Blue Waves (matching the reference design) */}
@@ -109,11 +109,11 @@ export default function LoginScreen() {
               <LinearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="100%">
                 <Stop offset="0%" stopColor="#bae6fd" stopOpacity="0.6" />
                 <Stop offset="60%" stopColor="#e0f2fe" stopOpacity="0.4" />
-                <Stop offset="100%" stopColor="#f8fafc" stopOpacity="0" />
+                <Stop offset="100%" stopColor="#f3f8ff" stopOpacity="0" />
               </LinearGradient>
               <LinearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="100%">
                 <Stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.4" />
-                <Stop offset="100%" stopColor="#f8fafc" stopOpacity="0" />
+                <Stop offset="100%" stopColor="#f3f8ff" stopOpacity="0" />
               </LinearGradient>
             </Defs>
             <Path
@@ -153,10 +153,6 @@ export default function LoginScreen() {
                 style={styles.logoImage}
                 resizeMode="contain"
               />
-              <View style={styles.aiWelcomeBadge}>
-                <View style={styles.aiWelcomeDot} />
-                <Text style={styles.aiWelcomeText}>SMART CAMPUS ASSISTANT</Text>
-              </View>
               <Text style={styles.schoolNameLine1}>SMKN 1</Text>
               <Text style={styles.schoolNameLine2}>GUNUNG PUTRI</Text>
 
@@ -239,7 +235,6 @@ export default function LoginScreen() {
                 )}
               </TouchableOpacity>
 
-              {/* Slogan pemanis di bawah tombol login */}
               <View style={styles.subtextContainer}>
                 <View style={styles.subtextLine} />
                 <Text style={styles.subtextContent}>Absensi lebih mudah, lebih cepat</Text>
@@ -277,12 +272,11 @@ export default function LoginScreen() {
                 >
                   <Path
                     d={`M0,0 L${SCREEN_WIDTH},0 L${SCREEN_WIDTH},12 C${SCREEN_WIDTH * 0.7},32 ${SCREEN_WIDTH * 0.3},2 0,20 Z`}
-                    fill="#f8fafc"
+                    fill="#f3f8ff"
                   />
                 </Svg>
               </View>
 
-              {/* Slogan at Bottom */}
               <View style={styles.sloganContainer}>
                 <View style={styles.sloganBar} />
                 <Text style={styles.sloganText}>Disiplin Hari Ini, Prestasi Esok Nanti</Text>
@@ -318,7 +312,7 @@ export default function LoginScreen() {
                 <TextInput
                   value={serverUrlInput}
                   onChangeText={setServerUrlInput}
-                  placeholder="http://192.168.1.13:8000/api"
+                  placeholder="http://192.168.18.106:8000/api"
                   placeholderTextColor="#94a3b8"
                   autoCapitalize="none"
                   autoCorrect={false}
@@ -329,10 +323,10 @@ export default function LoginScreen() {
               {/* Tombol Preset Cepat */}
               <View style={styles.presetContainer}>
                 <TouchableOpacity
-                  onPress={() => setServerUrlInput('http://192.168.1.8:8000/api')}
+                  onPress={() => setServerUrlInput('http://192.168.18.106:8000/api')}
                   style={styles.presetChip}
                 >
-                  <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.1.8)</Text>
+                  <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.18.106)</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setServerUrlInput('http://10.0.2.2:8000/api')}
@@ -431,24 +425,6 @@ const styles = StyleSheet.create({
     height: 64,
     marginBottom: 8,
   },
-  aiWelcomeBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 7,
-  },
-  aiWelcomeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#22d3ee',
-    marginRight: 6,
-  },
-  aiWelcomeText: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 8,
-    letterSpacing: 1.2,
-    color: '#0891b2',
-  },
   schoolNameLine1: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 12,
@@ -485,7 +461,7 @@ const styles = StyleSheet.create({
     paddingBottom: 18,
     marginTop: 20,
     marginBottom: 16,
-    borderRadius: 24,
+    borderRadius: 28,
     backgroundColor: '#ffffff',
     borderWidth: 1,
     borderColor: '#e8eef7',
@@ -548,9 +524,9 @@ const styles = StyleSheet.create({
     padding: 6,
   },
   loginButton: {
-    height: 48,
+    height: 52,
     backgroundColor: '#0056b3',
-    borderRadius: 12,
+    borderRadius: 16,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

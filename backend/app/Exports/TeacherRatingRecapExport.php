@@ -53,7 +53,9 @@ class TeacherRatingRecapExport implements FromCollection, WithHeadings, ShouldAu
                 'teacher_presence' => $evaluation->teacher_present === null
                     ? 'Belum dicatat'
                     : ($evaluation->teacher_present ? 'Guru masuk' : 'Guru tidak masuk'),
-                'rating' => $ratings[$evaluation->rating] ?? $evaluation->rating,
+                'rating' => $evaluation->rating === null
+                    ? 'Tidak dinilai'
+                    : ($ratings[$evaluation->rating] ?? $evaluation->rating),
                 'note' => $evaluation->note ?? '-',
                 'recorded_by' => $evaluation->recordedBy?->name ?? '-',
             ]);

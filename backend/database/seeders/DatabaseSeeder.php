@@ -58,6 +58,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password'),
                 'role' => 'secretary',
                 'is_active' => true,
+                'must_change_password' => true,
             ]
         );
         $sec2 = User::firstOrCreate(
@@ -68,6 +69,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password'),
                 'role' => 'secretary',
                 'is_active' => true,
+                'must_change_password' => true,
             ]
         );
 
@@ -83,6 +85,7 @@ class DatabaseSeeder extends Seeder
                 'password' => Hash::make('password'),
                 'role' => 'secretary',
                 'is_active' => true,
+                'must_change_password' => true,
             ]
         );
         $class2->secretaries()->syncWithoutDetaching([$sec3->id]);

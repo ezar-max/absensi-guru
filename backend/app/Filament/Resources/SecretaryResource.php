@@ -3,20 +3,22 @@
 namespace App\Filament\Resources;
 
 use App\Filament\Resources\SecretaryResource\Pages;
+use App\Models\AttendanceReminder;
+use App\Models\AuditLog;
+use App\Models\Period;
 use App\Models\User;
+use App\Services\FcmMessagingException;
+use App\Services\FcmMessagingService;
 use Filament\Forms;
 use Filament\Forms\Form;
+use Filament\Forms\Set;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Facades\Hash;
-use App\Models\AttendanceReminder;
-use App\Models\Period;
-use App\Services\FcmMessagingException;
-use App\Services\FcmMessagingService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
 
 class SecretaryResource extends Resource
 {
@@ -30,7 +32,16 @@ class SecretaryResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->where('role', 'secretary');
+        return parent::getEloquentQuery()
+            ->where('role', 'secretary')
+            ->addSelect([
+                'latest_activity_at' => AuditLog::query()
+                    ->select('created_at')
+                    ->whereColumn('actor_id', 'users.id')
+                    ->orderByDesc('created_at')
+                    ->orderByDesc('id')
+                    ->limit(1),
+            ]);
     }
 
     public static function form(Form $form): Form
@@ -54,9 +65,11 @@ class SecretaryResource extends Resource
                     ->password()
                     ->dehydrateStateUsing(fn ($state) => Hash::make($state))
                     ->dehydrated(fn ($state) => filled($state))
+                    ->afterStateUpdated(fn (Set $set, $state) => filled($state) ? $set('must_change_password', true) : null)
                     ->required(fn (string $context): bool => $context === 'create')
                     ->minLength(8)
                     ->helperText('Minimal 8 karakter'),
+                Forms\Components\Hidden::make('must_change_password')->default(true),
                 Forms\Components\Select::make('classes')
                     ->label('Kelas yang Ditugaskan')
                     ->relationship('classes', 'name')
@@ -95,6 +108,11 @@ class SecretaryResource extends Resource
                     ->color('info'),
                 Tables\Columns\ToggleColumn::make('is_active')
                     ->label('Aktif'),
+                Tables\Columns\TextColumn::make('latest_activity_at')
+                    ->label('Aktivitas terakhir')
+                    ->dateTime('d M Y, H:i')
+                    ->placeholder('Belum ada aktivitas')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('created_at')
                     ->label('Dibuat')
                     ->dateTime('d M Y')
@@ -106,6 +124,22 @@ class SecretaryResource extends Resource
                     ->boolean(),
             ])
             ->actions([
+                Tables\Actions\Action::make('viewAccount')
+                    ->label('Detail Akun')
+                    ->icon('heroicon-o-eye')
+                    ->color('gray')
+                    ->modalHeading(fn (User $record): string => "Detail Akun: {$record->name}")
+                    ->modalWidth('3xl')
+                    ->modalContent(fn (User $record) => view('filament.resources.secretary-resource.account-details', [
+                        'record' => $record,
+                        'activities' => $record->auditLogs()
+                            ->orderByDesc('created_at')
+                            ->orderByDesc('id')
+                            ->limit(10)
+                            ->get(),
+                    ]))
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Tutup'),
                 Tables\Actions\EditAction::make(),
                 Tables\Actions\Action::make('sendAttendanceReminder')
                     ->label('Kirim Pengingat Penilaian')
@@ -179,6 +213,7 @@ class SecretaryResource extends Resource
                     ->action(function (User $record, array $data): void {
                         $record->update([
                             'password' => Hash::make($data['new_password']),
+                            'must_change_password' => true,
                         ]);
 
                         Notification::make()
@@ -199,4 +234,3 @@ class SecretaryResource extends Resource
         ];
     }
 }
-

@@ -292,12 +292,92 @@ class TeacherEvaluationApiTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonValidationErrors('teacher_present');
 
+        $payloadWithoutRating = $payload;
+        unset($payloadWithoutRating['rating']);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                ...$payloadWithoutRating,
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('rating');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'teacher_present' => false,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('note');
+
         $response = $this->withHeader('Authorization', 'Bearer ' . $token)
-            ->postJson('/api/teacher-ratings', $payload + ['teacher_present' => false]);
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'teacher_present' => false,
+                'note' => 'Guru tidak hadir karena sakit.',
+            ]);
 
         $response->assertOk()
-            ->assertJsonPath('data.teacher_present', false);
-        $this->assertFalse(TeacherEvaluation::query()->firstOrFail()->teacher_present);
+            ->assertJsonPath('data.teacher_present', false)
+            ->assertJsonPath('data.rating', null)
+            ->assertJsonPath('data.note', 'Guru tidak hadir karena sakit.');
+        $evaluation = TeacherEvaluation::query()->firstOrFail();
+        $this->assertFalse($evaluation->teacher_present);
+        $this->assertNull($evaluation->rating);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/history')
+            ->assertOk()
+            ->assertJsonPath('data.0.rating', null)
+            ->assertJsonPath('data.0.rating_label', 'Tidak dinilai')
+            ->assertJsonPath('data.0.note', 'Guru tidak hadir karena sakit.');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.teacher_present', false)
+            ->assertJsonPath('data.0.rating', null)
+            ->assertJsonPath('data.0.rating_label', 'Tidak dinilai');
+    }
+
+    public function test_history_can_filter_teacher_absence_evaluations(): void
+    {
+        $token = $this->secretary->createToken('test')->plainTextToken;
+        $baseEvaluation = [
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'date' => '2026-11-21',
+            'recorded_by' => $this->secretary->id,
+        ];
+
+        TeacherEvaluation::create([
+            ...$baseEvaluation,
+            'date' => '2026-11-20',
+            'rating' => 'baik',
+            'teacher_present' => true,
+        ]);
+        TeacherEvaluation::create([
+            ...$baseEvaluation,
+            'rating' => null,
+            'teacher_present' => false,
+            'note' => 'Guru tidak hadir.',
+        ]);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/history?teacher_present=0')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.teacher_present', false)
+            ->assertJsonPath('data.0.note', 'Guru tidak hadir.');
     }
 
     public function test_admin_recap_combines_presence_rating_and_note_in_one_row(): void
@@ -308,7 +388,7 @@ class TeacherEvaluationApiTest extends TestCase
             'subject_id' => $this->math->id,
             'teacher_id' => $this->mathTeacher->id,
             'date' => '2026-11-21',
-            'rating' => 'kurang',
+            'rating' => null,
             'teacher_present' => false,
             'note' => 'Guru tidak hadir.',
             'recorded_by' => $this->secretary->id,
@@ -332,13 +412,12 @@ class TeacherEvaluationApiTest extends TestCase
 
         $this->assertCount(2, $data['rows']);
         $this->assertSame('Guru tidak masuk', $absentRow['teacher_presence']);
+        $this->assertSame('Tidak dinilai', $absentRow['rating']);
         $this->assertSame('Guru tidak hadir.', $absentRow['note']);
         $this->assertSame(2, $data['totalSubmissions']);
         $this->assertSame(1, $data['teacherAbsentCount']);
-        $this->assertCount(1, $data['attentionTeachers']);
-        $this->assertSame('Guru Matematika', $data['attentionTeachers']->first()['teacher']);
-        $this->assertSame(1, $data['attentionTeachers']->first()['rating_counts']['kurang']);
-        $this->assertSame(1, $data['totalLowRatings']);
+        $this->assertCount(0, $data['attentionTeachers']);
+        $this->assertSame(0, $data['totalLowRatings']);
 
         $page->showDetails($absentRow['id']);
         $this->assertSame('Guru tidak hadir.', $page->getViewData()['selectedEvaluation']->note);

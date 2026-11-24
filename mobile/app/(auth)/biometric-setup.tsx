@@ -1,0 +1,223 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import {
+  AppState,
+  ActivityIndicator,
+  Platform,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
+} from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Fingerprint, ScanFace, ShieldCheck } from 'lucide-react-native';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useAuth } from '../../src/context/AuthContext';
+import {
+  authenticateWithBiometrics,
+  getBiometricAvailability,
+} from '../../src/services/biometrics';
+
+export default function BiometricSetupScreen() {
+  const { completePasswordSetup, setAppLockEnabled } = useAuth();
+  const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
+  const [availability, setAvailability] = useState({ hasHardware: false, isEnrolled: false });
+  const [checking, setChecking] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const refreshAvailability = useCallback(async () => {
+    setChecking(true);
+    setErrorMessage(null);
+    try {
+      setAvailability(await getBiometricAvailability());
+    } catch (error: unknown) {
+      setAvailability({ hasHardware: false, isEnrolled: false });
+      setErrorMessage(error instanceof Error ? error.message : 'Biometrik tidak dapat diperiksa.');
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshAvailability();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void refreshAvailability();
+    });
+
+    return () => subscription.remove();
+  }, [refreshAvailability]);
+
+  const available = availability.hasHardware && availability.isEnrolled;
+
+  const finish = async () => {
+    await completePasswordSetup();
+    router.replace(returnTo === 'profile' ? '/(tabs)/profile' : '/(tabs)');
+  };
+
+  const enable = async () => {
+    setLoading(true);
+    setErrorMessage(null);
+    try {
+      const currentAvailability = await getBiometricAvailability();
+      setAvailability(currentAvailability);
+      if (!currentAvailability.hasHardware || !currentAvailability.isEnrolled) {
+        setErrorMessage('Biometrik belum tersedia di perangkat ini. Anda dapat melanjutkan tanpa kunci biometrik.');
+        return;
+      }
+
+      const authenticated = await authenticateWithBiometrics('Verifikasi untuk mengaktifkan kunci aplikasi');
+      if (!authenticated) {
+        setErrorMessage('Verifikasi biometrik dibatalkan atau gagal.');
+        return;
+      }
+
+      await setAppLockEnabled(true);
+      await finish();
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : 'Biometrik tidak dapat diaktifkan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const skip = async () => {
+    setLoading(true);
+    try {
+      await setAppLockEnabled(false);
+      await finish();
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : 'Pengaturan biometrik gagal disimpan.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const BiometricIcon = Platform.OS === 'ios' ? ScanFace : Fingerprint;
+
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <StatusBar style="dark" />
+      <View style={styles.content}>
+        <View style={styles.iconCircle}>
+          <BiometricIcon size={34} color="#0056b3" />
+        </View>
+        <Text style={styles.title}>Aktifkan kunci aplikasi?</Text>
+        <Text style={styles.subtitle}>
+          {Platform.OS === 'ios' ? 'Face ID atau Touch ID' : 'Sidik jari atau pengenalan wajah'} akan diminta setiap kali Anda kembali ke aplikasi.
+          Biometrik hanya mengunci aplikasi, bukan menggantikan kata sandi login. Fitur ini opsional.
+        </Text>
+
+        {!checking && !available && (
+          <View style={styles.notice}>
+            <ShieldCheck size={20} color="#64748b" />
+            <Text style={styles.noticeText}>
+              {!availability.hasHardware
+                ? 'Perangkat ini tidak mendukung biometrik. Anda tetap dapat masuk dengan kata sandi.'
+                : 'Belum ada biometrik yang terdaftar di perangkat ini. Anda tetap dapat melanjutkan tanpa kunci biometrik.'}
+            </Text>
+          </View>
+        )}
+
+        {!checking && availability.hasHardware && !availability.isEnrolled && (
+          <TouchableOpacity
+            onPress={refreshAvailability}
+            disabled={loading}
+            activeOpacity={0.85}
+            style={styles.checkButton}
+          >
+            <Text style={styles.checkText}>Periksa kembali biometrik</Text>
+          </TouchableOpacity>
+        )}
+
+        {!checking && available && (
+          <View style={styles.notice}>
+            <ShieldCheck size={20} color="#16a34a" />
+            <Text style={styles.noticeText}>
+              Biometrik siap digunakan untuk mengunci aplikasi setiap kali Anda kembali dari aplikasi lain.
+            </Text>
+          </View>
+        )}
+
+        {errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
+
+        {checking ? (
+          <ActivityIndicator color="#0056b3" style={styles.loading} />
+        ) : (
+          <>
+            {available && (
+              <TouchableOpacity
+                onPress={enable}
+                disabled={loading}
+                activeOpacity={0.85}
+                style={[styles.button, loading && styles.buttonDisabled]}
+              >
+                {loading ? (
+                  <ActivityIndicator color="#fff" />
+                ) : (
+                  <Text style={styles.buttonText}>Aktifkan kunci aplikasi</Text>
+                )}
+              </TouchableOpacity>
+            )}
+            <TouchableOpacity
+              onPress={skip}
+              disabled={loading}
+              activeOpacity={0.85}
+              style={styles.skipButton}
+            >
+              <Text style={styles.skipText}>Lewati untuk sekarang</Text>
+            </TouchableOpacity>
+          </>
+        )}
+      </View>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: '#f3f8ff' },
+  content: { flex: 1, justifyContent: 'center', paddingHorizontal: 28, paddingVertical: 36 },
+  iconCircle: {
+    width: 72,
+    height: 72,
+    borderRadius: 24,
+    backgroundColor: '#dceeff',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 24,
+  },
+  title: { color: '#0f172a', fontSize: 25, fontWeight: '700' },
+  subtitle: { color: '#64748b', fontSize: 15, lineHeight: 23, marginTop: 10 },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: '#f1f5f9',
+    padding: 14,
+    borderRadius: 12,
+    marginTop: 24,
+  },
+  noticeText: { flex: 1, color: '#475569', fontSize: 13, lineHeight: 19 },
+  checkButton: { alignItems: 'center', paddingVertical: 12, marginTop: 8 },
+  checkText: { color: '#0056b3', fontSize: 14, fontWeight: '600' },
+  error: { color: '#dc2626', fontSize: 14, lineHeight: 20, marginTop: 18 },
+  loading: { marginTop: 30 },
+  button: {
+    minHeight: 54,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#0056b3',
+    borderRadius: 16,
+    marginTop: 28,
+    shadowColor: '#0056b3',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.18,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  buttonDisabled: { opacity: 0.65 },
+  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  skipButton: { alignItems: 'center', paddingVertical: 18, marginTop: 6 },
+  skipText: { color: '#475569', fontSize: 15, fontWeight: '600' },
+});

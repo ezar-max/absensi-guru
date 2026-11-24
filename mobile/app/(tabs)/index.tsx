@@ -19,7 +19,7 @@ import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
 import { EmptyState } from '../../src/components/EmptyState';
 import { Toast } from '../../src/components/Toast';
-import { api, getErrorMessage } from '../../src/services/api';
+import { api, getErrorMessage, isPasswordChangeRequiredError } from '../../src/services/api';
 
 interface ScheduleEvaluation {
   schedule_id: number | null;
@@ -32,6 +32,7 @@ interface ScheduleEvaluation {
   teacher: string;
   rating: string | null;
   rating_label: string | null;
+  teacher_present: boolean | null;
   note: string | null;
   created_at: string | null;
 }
@@ -51,6 +52,7 @@ interface Reminder {
   end?: string | null;
   sender?: string | null;
   read: boolean;
+  created_at?: string;
 }
 
 export default function HomeScreen() {
@@ -64,7 +66,9 @@ export default function HomeScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [activeReminder, setActiveReminder] = useState<Reminder | null>(null);
+  const [remindersLoading, setRemindersLoading] = useState(false);
+  const [remindersError, setRemindersError] = useState<string | null>(null);
+  const [notificationsVisible, setNotificationsVisible] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [toastVisible, setToastVisible] = useState(false);
@@ -84,7 +88,9 @@ export default function HomeScreen() {
       setServerTime(response.data.server_time);
       setHoliday(response.data.holiday);
     } catch (error) {
-      showToast(getErrorMessage(error), 'error');
+      if (!isPasswordChangeRequiredError(error)) {
+        showToast(getErrorMessage(error), 'error');
+      }
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -92,13 +98,19 @@ export default function HomeScreen() {
   }, []);
 
   const fetchReminders = useCallback(async () => {
+    setRemindersLoading(true);
     try {
       const response = await api.get('/notifications');
       const items: Reminder[] = response.data.data ?? [];
       setReminders(items);
-      setActiveReminder((current) => current ?? items.find((item) => !item.read) ?? null);
+      setRemindersError(null);
     } catch (error: any) {
-      console.warn('Gagal mengambil pengingat admin:', error?.config?.baseURL, error?.config?.url, error?.message);
+      setRemindersError(getErrorMessage(error));
+      if (!isPasswordChangeRequiredError(error)) {
+        console.warn('Gagal mengambil pengingat admin:', error?.config?.baseURL, error?.config?.url, error?.message);
+      }
+    } finally {
+      setRemindersLoading(false);
     }
   }, []);
 
@@ -124,7 +136,7 @@ export default function HomeScreen() {
   }, [fetchReminders, fetchToday]);
 
   const stats = useMemo(() => {
-    const filled = schedules.filter((item) => item.rating !== null).length;
+    const filled = schedules.filter((item) => item.rating !== null || item.teacher_present === false).length;
     return {
       total: schedules.length,
       filled,
@@ -135,7 +147,7 @@ export default function HomeScreen() {
 
   const activities = useMemo(
     () => schedules
-      .filter((item) => item.rating !== null)
+      .filter((item) => item.rating !== null || item.teacher_present === false)
       .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? ''))
       .slice(0, 5),
     [schedules]
@@ -157,8 +169,6 @@ export default function HomeScreen() {
       setReminders((current) => current.map((item) => (
         item.id === reminder.id ? { ...item, read: true } : item
       )));
-      const nextReminder = reminders.find((item) => item.id !== reminder.id && !item.read) ?? null;
-      setActiveReminder(nextReminder);
     } catch (error) {
       showToast(getErrorMessage(error), 'error');
     }
@@ -194,48 +204,61 @@ export default function HomeScreen() {
             <Text style={[styles.subtitle, { color: colors.textMuted }]}>Siap melakukan monitoring hari ini?</Text>
           </View>
           <TouchableOpacity
-            onPress={() => setActiveReminder(reminders.find((item) => !item.read) ?? null)}
+            onPress={() => setNotificationsVisible(true)}
             style={[styles.bellButton, { backgroundColor: colors.surface }]}
-            accessibilityLabel="Lihat pengingat"
+            accessibilityLabel="Lihat semua notifikasi"
           >
             <Bell size={20} color={colors.primary} />
             {reminders.some((item) => !item.read) && <View style={styles.unreadDot} />}
           </TouchableOpacity>
         </View>
 
-        <View style={[styles.summaryCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-          <View style={styles.summaryHeader}>
-            <Text style={[styles.summaryTitle, { color: colors.text }]}>Monitoring Guru</Text>
-            <View style={styles.todayPill}>
-              <Text style={styles.todayPillText}>Hari ini</Text>
+        <View style={[styles.progressHero, { backgroundColor: colors.primary }]}>
+          <View pointerEvents="none" style={styles.heroOrbLarge} />
+          <View pointerEvents="none" style={styles.heroOrbSmall} />
+          <View style={styles.heroHeader}>
+            <View>
+              <Text style={styles.heroEyebrow}>PROGRES HARI INI</Text>
+              <Text style={styles.heroTitle}>Monitoring Guru</Text>
+            </View>
+            <View style={styles.heroIcon}>
+              <CheckCircle size={21} color="#ffffff" />
             </View>
           </View>
           {loading ? (
-            <ActivityIndicator style={styles.summaryLoader} color={colors.primary} />
+            <ActivityIndicator style={styles.summaryLoader} color="#ffffff" />
           ) : (
-            <>
-              <Text style={[styles.summaryNumber, { color: colors.text }]}>{stats.filled}</Text>
-              <Text style={[styles.summaryCaption, { color: colors.textSecondary }]}>
-                Total penilaian yang sudah diinput hari ini
-              </Text>
-              <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
-                <View style={[styles.progressBar, { width: progressWidth, backgroundColor: colors.primary }]} />
+            <View style={styles.heroProgressRow}>
+              <View style={styles.heroPercentBlock}>
+                <Text style={styles.heroPercent}>{stats.percent}%</Text>
+                <Text style={styles.heroPercentLabel}>selesai</Text>
               </View>
-              <Text style={[styles.progressCaption, { color: colors.textMuted }]}>
-                {stats.filled} dari {stats.total} penilaian tercatat hari ini
-              </Text>
-            </>
+              <View style={styles.heroDetails}>
+                <Text style={styles.heroCount}>{stats.filled}<Text style={styles.heroCountTotal}> / {stats.total}</Text></Text>
+                <Text style={styles.heroDetailLabel}>penilaian tercatat</Text>
+                <View style={styles.progressTrack}>
+                  <View style={[styles.progressBar, { width: progressWidth }]} />
+                </View>
+                <Text style={styles.progressCaption}>
+                  {stats.pending === 0 ? 'Semua jadwal sudah dipantau 🎉' : `${stats.pending} jadwal menunggu`}
+                </Text>
+              </View>
+            </View>
           )}
         </View>
 
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <CheckCircle size={19} color="#059669" />
+            <View style={[styles.statIcon, { backgroundColor: colors.successSoft }]}>
+              <CheckCircle size={18} color="#059669" />
+            </View>
             <Text style={[styles.statNumber, { color: colors.text }]}>{stats.filled}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Sudah Diisi Hari Ini</Text>
           </View>
           <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <CircleDashed size={19} color="#d97706" />
+            <View style={[styles.statIcon, { backgroundColor: colors.warningSoft }]}>
+              <CircleDashed size={18} color="#d97706" />
+            </View>
             <Text style={[styles.statNumber, { color: colors.text }]}>{stats.pending}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Belum Diisi</Text>
           </View>
@@ -288,8 +311,8 @@ export default function HomeScreen() {
                   {item.subject} · {item.teacher}
                 </Text>
               </View>
-              <Text style={[styles.activityRating, { color: item.rating === 'kurang' ? '#dc2626' : '#059669' }]}>
-                {item.rating_label}
+              <Text style={[styles.activityRating, { color: item.teacher_present === false || item.rating === 'kurang' ? '#dc2626' : '#059669' }]}>
+                {item.teacher_present === false ? 'Tidak hadir' : item.rating_label}
               </Text>
             </View>
           ))
@@ -297,50 +320,76 @@ export default function HomeScreen() {
       </ScrollView>
 
       <Modal
-        visible={activeReminder !== null}
+        visible={notificationsVisible}
         transparent
         animationType="fade"
-        onRequestClose={() => {
-          if (activeReminder) void markReminderRead(activeReminder);
-        }}
+        onRequestClose={() => setNotificationsVisible(false)}
       >
         <View style={styles.modalRoot}>
-          <Pressable
-            style={StyleSheet.absoluteFill}
-            onPress={() => {
-              if (activeReminder) void markReminderRead(activeReminder);
-            }}
-          />
-          {activeReminder && (
-            <View style={[styles.reminderCard, { backgroundColor: colors.surface }]}>
-              <View style={styles.reminderHeader}>
-                <View style={[styles.reminderIcon, { backgroundColor: colors.primarySoft }]}>
-                  <Bell size={21} color={colors.primary} />
-                </View>
-                <View style={styles.reminderCopy}>
-                  <Text style={[styles.reminderTitle, { color: colors.text }]}>{activeReminder.title}</Text>
-                  <Text style={[styles.reminderSender, { color: colors.textMuted }]}>
-                    Pengingat dari Admin
-                  </Text>
-                </View>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => setNotificationsVisible(false)} />
+          <View style={[styles.notificationCard, { backgroundColor: colors.surface }]}>
+            <View style={styles.notificationHeader}>
+              <View style={[styles.reminderIcon, { backgroundColor: colors.primarySoft }]}>
+                <Bell size={21} color={colors.primary} />
               </View>
-              <Text style={[styles.reminderMessage, { color: colors.textSecondary }]}>
-                {activeReminder.message}
-              </Text>
-              {activeReminder.period && (
-                <Text style={[styles.reminderPeriod, { color: colors.primary }]}>
-                  {activeReminder.period}
-                  {activeReminder.start ? ` · ${activeReminder.start}-${activeReminder.end}` : ''}
-                </Text>
-              )}
-              <TouchableOpacity
-                onPress={() => void markReminderRead(activeReminder)}
-                style={[styles.reminderButton, { backgroundColor: colors.primary }]}
-              >
-                <Text style={styles.reminderButtonText}>Mengerti</Text>
+              <Text style={[styles.notificationTitle, { color: colors.text }]}>Notifikasi</Text>
+              <TouchableOpacity onPress={() => setNotificationsVisible(false)} hitSlop={8}>
+                <Text style={[styles.closeNotificationsText, { color: colors.primary }]}>Tutup</Text>
               </TouchableOpacity>
             </View>
-          )}
+
+            {remindersError && (
+              <Text style={styles.remindersError}>{remindersError}</Text>
+            )}
+
+            {remindersLoading && reminders.length === 0 ? (
+              <ActivityIndicator size="large" color={colors.primary} style={styles.remindersLoader} />
+            ) : reminders.length === 0 ? (
+              <Text style={[styles.emptyReminders, { color: colors.textMuted }]}>
+                {remindersError ? 'Notifikasi belum dapat dimuat.' : 'Belum ada notifikasi.'}
+              </Text>
+            ) : (
+              <ScrollView style={styles.remindersList} showsVerticalScrollIndicator={false}>
+                {reminders.map((reminder) => (
+                  <View key={reminder.id} style={[styles.reminderItem, { borderBottomColor: colors.border }]}>
+                    <View style={styles.reminderItemHeader}>
+                      <Text style={[styles.reminderTitle, { color: colors.text }]}>{reminder.title}</Text>
+                      <View style={[styles.readBadge, { backgroundColor: reminder.read ? colors.border : colors.primarySoft }]}>
+                        <Text style={[styles.readBadgeText, { color: reminder.read ? colors.textMuted : colors.primary }]}>
+                          {reminder.read ? 'Dibaca' : 'Baru'}
+                        </Text>
+                      </View>
+                    </View>
+                    <Text style={[styles.reminderSender, { color: colors.textMuted }]}>
+                      {reminder.sender || 'Pengingat dari Admin'}
+                    </Text>
+                    <Text style={[styles.reminderMessage, { color: colors.textSecondary }]}>
+                      {reminder.message}
+                    </Text>
+                    {reminder.period && (
+                      <Text style={[styles.reminderPeriod, { color: colors.primary }]}>
+                        {reminder.period}
+                        {reminder.start ? ` · ${reminder.start}-${reminder.end}` : ''}
+                      </Text>
+                    )}
+                    {reminder.created_at && (
+                      <Text style={[styles.reminderDate, { color: colors.textMuted }]}>
+                        {new Date(reminder.created_at).toLocaleString('id-ID')}
+                      </Text>
+                    )}
+                    {!reminder.read && (
+                      <TouchableOpacity
+                        onPress={() => void markReminderRead(reminder)}
+                        style={[styles.reminderButton, { backgroundColor: colors.primary }]}
+                      >
+                        <Text style={styles.reminderButtonText}>Tandai dibaca</Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                ))}
+              </ScrollView>
+            )}
+          </View>
         </View>
       </Modal>
     </SafeAreaView>
@@ -356,19 +405,66 @@ const styles = StyleSheet.create({
   subtitle: { fontFamily: Typography.fontFamily.regular, fontSize: 12, marginTop: 3 },
   bellButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   unreadDot: { position: 'absolute', top: 8, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444' },
-  summaryCard: { borderWidth: 1, borderRadius: Radius.lg, padding: 14, marginBottom: 10 },
-  summaryHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  summaryTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 15 },
-  todayPill: { backgroundColor: '#dcfce7', borderRadius: 12, paddingHorizontal: 9, paddingVertical: 4 },
-  todayPillText: { color: '#059669', fontFamily: Typography.fontFamily.bold, fontSize: 10 },
+  progressHero: {
+    borderRadius: 28,
+    padding: 19,
+    marginBottom: 12,
+    overflow: 'hidden',
+    position: 'relative',
+    shadowColor: '#0056b3',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.2,
+    shadowRadius: 18,
+    elevation: 5,
+  },
+  heroOrbLarge: {
+    position: 'absolute',
+    width: 150,
+    height: 150,
+    borderRadius: 75,
+    right: -44,
+    top: -62,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+  },
+  heroOrbSmall: {
+    position: 'absolute',
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    right: 68,
+    bottom: -62,
+    backgroundColor: 'rgba(255,255,255,0.07)',
+  },
+  heroHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 },
+  heroEyebrow: { fontFamily: Typography.fontFamily.bold, fontSize: 9, letterSpacing: 1.2, color: 'rgba(255,255,255,0.72)' },
+  heroTitle: { color: '#ffffff', fontFamily: Typography.fontFamily.bold, fontSize: 16, marginTop: 4 },
+  heroIcon: { width: 42, height: 42, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  heroProgressRow: { flexDirection: 'row', alignItems: 'center', gap: 15 },
+  heroPercentBlock: { width: 82, height: 82, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  heroPercent: { color: '#ffffff', fontFamily: Typography.fontFamily.bold, fontSize: 23 },
+  heroPercentLabel: { color: 'rgba(255,255,255,0.74)', fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 1 },
+  heroDetails: { flex: 1 },
+  heroCount: { color: '#ffffff', fontFamily: Typography.fontFamily.bold, fontSize: 22 },
+  heroCountTotal: { color: 'rgba(255,255,255,0.72)', fontFamily: Typography.fontFamily.medium, fontSize: 15 },
+  heroDetailLabel: { color: 'rgba(255,255,255,0.76)', fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 1 },
   summaryLoader: { marginVertical: 24 },
-  summaryNumber: { fontFamily: Typography.fontFamily.bold, fontSize: 26, marginTop: 12 },
-  summaryCaption: { fontFamily: Typography.fontFamily.medium, fontSize: 11, marginTop: 3 },
-  progressTrack: { height: 6, borderRadius: 4, overflow: 'hidden', marginTop: 10 },
-  progressBar: { height: '100%', borderRadius: 4 },
-  progressCaption: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginTop: 7 },
+  progressTrack: { height: 7, borderRadius: 5, overflow: 'hidden', marginTop: 8, backgroundColor: 'rgba(255,255,255,0.22)' },
+  progressBar: { height: '100%', borderRadius: 5, backgroundColor: '#ffffff' },
+  progressCaption: { color: 'rgba(255,255,255,0.78)', fontFamily: Typography.fontFamily.medium, fontSize: 9, marginTop: 6 },
   statsRow: { flexDirection: 'row', gap: 10, marginBottom: 12 },
-  statCard: { flex: 1, minHeight: 112, borderWidth: 1, borderRadius: Radius.lg, padding: 12 },
+  statCard: {
+    flex: 1,
+    minHeight: 112,
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 13,
+    shadowColor: '#0f172a',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.05,
+    shadowRadius: 12,
+    elevation: 2,
+  },
+  statIcon: { width: 34, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   statNumber: { fontFamily: Typography.fontFamily.bold, fontSize: 21, marginTop: 8 },
   statLabel: { fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 2 },
   holidayCard: { borderRadius: Radius.lg, padding: 12, marginBottom: 12 },
@@ -389,14 +485,25 @@ const styles = StyleSheet.create({
   activityDescription: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginTop: 3 },
   activityRating: { fontFamily: Typography.fontFamily.bold, fontSize: 10, marginLeft: 6 },
   modalRoot: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(15, 23, 42, 0.48)', paddingHorizontal: 22 },
-  reminderCard: { width: '100%', maxWidth: 390, borderRadius: 22, padding: 18 },
-  reminderHeader: { flexDirection: 'row', alignItems: 'center' },
+  notificationCard: { width: '100%', maxWidth: 390, maxHeight: '80%', borderRadius: 22, padding: 18 },
+  notificationHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  notificationTitle: { flex: 1, fontFamily: Typography.fontFamily.bold, fontSize: 17, marginLeft: 10 },
+  closeNotificationsText: { fontFamily: Typography.fontFamily.bold, fontSize: 12 },
+  remindersLoader: { marginVertical: 28 },
+  remindersError: { color: '#dc2626', fontFamily: Typography.fontFamily.medium, fontSize: 12, marginBottom: 8 },
+  emptyReminders: { fontFamily: Typography.fontFamily.medium, fontSize: 13, textAlign: 'center', paddingVertical: 24 },
+  remindersList: { flexGrow: 0 },
+  reminderItem: { borderBottomWidth: StyleSheet.hairlineWidth, paddingVertical: 12 },
+  reminderItemHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  readBadge: { borderRadius: 10, paddingHorizontal: 8, paddingVertical: 3 },
+  readBadgeText: { fontFamily: Typography.fontFamily.bold, fontSize: 9 },
   reminderIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   reminderCopy: { flex: 1, marginLeft: 10 },
   reminderTitle: { fontFamily: Typography.fontFamily.bold, fontSize: 14 },
   reminderSender: { fontFamily: Typography.fontFamily.medium, fontSize: 10, marginTop: 3 },
   reminderMessage: { fontFamily: Typography.fontFamily.medium, fontSize: 12, lineHeight: 19, marginTop: 14 },
   reminderPeriod: { fontFamily: Typography.fontFamily.bold, fontSize: 11, marginTop: 10 },
-  reminderButton: { height: 44, borderRadius: 13, alignItems: 'center', justifyContent: 'center', marginTop: 16 },
+  reminderDate: { fontFamily: Typography.fontFamily.regular, fontSize: 10, marginTop: 8 },
+  reminderButton: { height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center', marginTop: 10, paddingHorizontal: 12, alignSelf: 'flex-start' },
   reminderButtonText: { color: '#ffffff', fontFamily: Typography.fontFamily.bold, fontSize: 12 },
 });

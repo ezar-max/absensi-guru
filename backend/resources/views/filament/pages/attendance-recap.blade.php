@@ -287,7 +287,7 @@
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Penilaian</dt>
                         <dd class="mt-1 font-bold text-slate-900 dark:text-white">
-                            {{ collect(\App\Models\TeacherEvaluation::RATINGS)->firstWhere('value', $selectedEvaluation->rating)['label'] ?? $selectedEvaluation->rating }}
+                            {{ $selectedEvaluation->rating === null ? 'Tidak dinilai' : (collect(\App\Models\TeacherEvaluation::RATINGS)->firstWhere('value', $selectedEvaluation->rating)['label'] ?? $selectedEvaluation->rating) }}
                         </dd>
                     </div>
                     <div>
