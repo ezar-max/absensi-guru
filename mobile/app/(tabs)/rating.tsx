@@ -14,6 +14,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   BookOpen,
@@ -115,6 +116,7 @@ export default function TeacherRatingScreen() {
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const { classes: authClasses } = useAuth();
+  const queryClient = useQueryClient();
 
   const [classes, setClasses] = useState<ClassOption[]>([]);
   const [periods, setPeriods] = useState<PeriodOption[]>([]);
@@ -335,6 +337,7 @@ export default function TeacherRatingScreen() {
       });
       showToast('Penilaian berhasil disimpan.', 'success');
       await fetchData();
+      void queryClient.invalidateQueries({ queryKey: ['tab-badges'] });
     } catch (error) {
       showToast(getErrorMessage(error), 'error');
     } finally {
@@ -394,7 +397,7 @@ export default function TeacherRatingScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.contentContainer}
+        contentContainerStyle={[styles.contentContainer, { paddingBottom: 96 + insets.bottom }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

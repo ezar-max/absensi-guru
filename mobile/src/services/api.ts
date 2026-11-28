@@ -1,11 +1,18 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const DEFAULT_API_URL = 'http://10.38.129.109:8000/api';
+const DEFAULT_API_URL = 'http://192.168.1.15:8000/api';
 
-let initialUrl = process.env.EXPO_PUBLIC_API_URL || DEFAULT_API_URL;
-// Otomatis arahkan ke IP laptop aktif jika bundle masih berisi IP lama atau loopback emulator
-if (initialUrl.includes('192.168.1.8') || initialUrl.includes('192.168.1.13') || initialUrl.includes('192.168.18.106') || initialUrl.includes('10.0.2.2')) {
+const isStaleOrPlaceholderUrl = (url: string) =>
+  url.includes('10.38.129.109')
+  || url.includes('192.168.1.8')
+  || url.includes('192.168.1.13')
+  || url.includes('192.168.18.106')
+  || url.includes('abc123xyz.ngrok-free.app');
+
+let initialUrl = process.env.EXPO_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;
+// Otomatis arahkan ke IP/URL aktif jika env masih berisi placeholder atau IP lama
+if (isStaleOrPlaceholderUrl(initialUrl) || initialUrl.includes('10.0.2.2')) {
   initialUrl = DEFAULT_API_URL;
 }
 
@@ -30,10 +37,10 @@ api.interceptors.request.use(async (config) => {
     const customUrl = await SecureStore.getItemAsync(SERVER_URL_KEY);
     if (customUrl && customUrl.trim().length > 0) {
       let serverUrl = customUrl.trim();
-      // Auto-migrate stale IPs ke DEFAULT_API_URL saat ini
-      if (serverUrl.includes('192.168.1.8') || serverUrl.includes('192.168.1.13') || serverUrl.includes('192.168.18.106') || (serverUrl.includes('10.0.2.2') && !__DEV__) || serverUrl.includes('localhost')) {
-        serverUrl = DEFAULT_API_URL;
-        await SecureStore.setItemAsync(SERVER_URL_KEY, DEFAULT_API_URL);
+      // Auto-migrate stale IPs ke API_BASE_URL (.env atau DEFAULT_API_URL) saat ini
+      if (isStaleOrPlaceholderUrl(serverUrl) || (serverUrl.includes('10.0.2.2') && !__DEV__) || serverUrl.includes('localhost')) {
+        serverUrl = API_BASE_URL;
+        await SecureStore.setItemAsync(SERVER_URL_KEY, API_BASE_URL);
       }
       if (!/\/api\/?$/.test(serverUrl)) {
         serverUrl = serverUrl.replace(/\/+$/, '') + '/api';

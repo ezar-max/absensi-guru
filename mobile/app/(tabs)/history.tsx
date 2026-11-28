@@ -8,7 +8,7 @@ import {
   StyleSheet,
   ActivityIndicator,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Calendar, Clock, User, MessageSquare } from 'lucide-react-native';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
@@ -38,6 +38,7 @@ interface HistoryItem {
 
 export default function HistoryScreen() {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState<HistoryItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -117,7 +118,7 @@ export default function HistoryScreen() {
   };
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       {/* Header Elegan */}
       <View style={[styles.header, { backgroundColor: colors.surface, borderBottomColor: colors.border }]}>
         <Text style={[styles.headerTitle, { color: colors.text }]}>Riwayat Absensi</Text>
@@ -172,7 +173,7 @@ export default function HistoryScreen() {
           <FlatList
             data={items}
             keyExtractor={(item) => `${item.type === 'penilaian' ? 'penilaian' : 'absensi'}-${item.id}`}
-            contentContainerStyle={styles.listContent}
+            contentContainerStyle={[styles.listContent, { paddingBottom: 96 + insets.bottom }]}
             showsVerticalScrollIndicator={false}
             refreshControl={
               <RefreshControl

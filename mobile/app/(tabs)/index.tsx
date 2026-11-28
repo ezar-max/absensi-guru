@@ -11,9 +11,10 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ArrowRight, Bell, CheckCircle, CircleDashed, Star } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
@@ -59,6 +60,8 @@ export default function HomeScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const queryClient = useQueryClient();
 
   const [schedules, setSchedules] = useState<ScheduleEvaluation[]>([]);
   const [serverTime, setServerTime] = useState(new Date().toISOString());
@@ -169,6 +172,7 @@ export default function HomeScreen() {
       setReminders((current) => current.map((item) => (
         item.id === reminder.id ? { ...item, read: true } : item
       )));
+      void queryClient.invalidateQueries({ queryKey: ['tab-badges'] });
     } catch (error) {
       showToast(getErrorMessage(error), 'error');
     }
@@ -177,7 +181,7 @@ export default function HomeScreen() {
   const progressWidth = `${stats.percent}%` as `${number}%`;
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
       <Toast
         visible={toastVisible}
         message={toastMessage}
@@ -186,11 +190,14 @@ export default function HomeScreen() {
       />
 
       <ScrollView
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: 96 + insets.bottom }]}
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
-            onRefresh={() => void Promise.all([fetchToday(true), fetchReminders()])}
+            onRefresh={() => {
+              void Promise.all([fetchToday(true), fetchReminders()]);
+              void queryClient.invalidateQueries({ queryKey: ['tab-badges'] });
+            }}
             tintColor={colors.primary}
             colors={[colors.primary]}
           />

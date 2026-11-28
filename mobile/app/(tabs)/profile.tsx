@@ -9,7 +9,7 @@ import {
   ActivityIndicator,
   Image,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   LogOut,
@@ -24,6 +24,7 @@ export default function ProfileScreen() {
   const { user, classes, logout, appLockEnabled, setAppLockEnabled } = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [loggingOut, setLoggingOut] = useState(false);
   const [updatingAppLock, setUpdatingAppLock] = useState(false);
@@ -88,8 +89,8 @@ export default function ProfileScreen() {
     .join('');
 
   return (
-    <SafeAreaView style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
+    <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
+      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 96 + insets.bottom }]} showsVerticalScrollIndicator={false}>
         {/* Header Title */}
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Profil & Pengaturan</Text>
