@@ -26,7 +26,7 @@ export const PrimaryButton: React.FC<PrimaryButtonProps> = ({
 }) => {
   const { colors } = useTheme();
 
-  let bgColor = colors.primary;
+  let bgColor = colors.primarySolid;
   let textColor = '#FFFFFF';
   let borderColor = 'transparent';
 

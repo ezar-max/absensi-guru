@@ -114,7 +114,7 @@ interface PickerChoice {
 
 export default function TeacherRatingScreen() {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const { classes: authClasses } = useAuth();
   const queryClient = useQueryClient();
 
@@ -250,19 +250,19 @@ export default function TeacherRatingScreen() {
   const pickerInfo = useMemo(() => {
     switch (picker) {
       case 'major':
-        return { title: 'Pilih Jurusan', icon: <Layers size={18} color="#0056b3" /> };
+        return { title: 'Pilih Jurusan', icon: <Layers size={18} color={colors.primary} /> };
       case 'class':
-        return { title: 'Pilih Kelas', icon: <School size={18} color="#0056b3" /> };
+        return { title: 'Pilih Kelas', icon: <School size={18} color={colors.primary} /> };
       case 'period':
-        return { title: 'Pilih Jam Pelajaran', icon: <Clock size={18} color="#0056b3" /> };
+        return { title: 'Pilih Jam Pelajaran', icon: <Clock size={18} color={colors.primary} /> };
       case 'subject':
-        return { title: 'Pilih Mata Pelajaran', icon: <BookOpen size={18} color="#0056b3" /> };
+        return { title: 'Pilih Mata Pelajaran', icon: <BookOpen size={18} color={colors.primary} /> };
       case 'teacher':
-        return { title: 'Pilih Guru Pengampu', icon: <User size={18} color="#0056b3" /> };
+        return { title: 'Pilih Guru Pengampu', icon: <User size={18} color={colors.primary} /> };
       default:
-        return { title: 'Pilih', icon: <Layers size={18} color="#0056b3" /> };
+        return { title: 'Pilih', icon: <Layers size={18} color={colors.primary} /> };
     }
-  }, [picker]);
+  }, [colors.primary, picker]);
 
   const pickerChoices = useMemo<PickerChoice[]>(() => {
     if (picker === 'major') {
@@ -363,11 +363,18 @@ export default function TeacherRatingScreen() {
           onPress={() => openPicker(pickerName)}
           style={[
             styles.selectField,
-            isFilled && styles.selectFieldFilled,
-            disabled && styles.disabledField,
+            { backgroundColor: colors.inputBg, borderColor: colors.border },
+            isFilled && { backgroundColor: colors.surface, borderColor: colors.primary },
+            disabled && { backgroundColor: colors.neutralSoft, opacity: 0.6 },
           ]}
         >
-          <View style={[styles.fieldIconBox, isFilled && styles.fieldIconBoxFilled]}>
+          <View
+            style={[
+              styles.fieldIconBox,
+              { backgroundColor: colors.neutralSoft },
+              isFilled && { backgroundColor: colors.primarySoft },
+            ]}
+          >
             {icon}
           </View>
           <View style={styles.fieldTextBox}>
@@ -375,13 +382,15 @@ export default function TeacherRatingScreen() {
               numberOfLines={1}
               style={[
                 styles.selectText,
-                isFilled ? styles.selectTextFilled : styles.selectTextPlaceholder,
+                isFilled
+                  ? [styles.selectTextFilled, { color: colors.text }]
+                  : { color: colors.textMuted },
               ]}
             >
               {value ?? placeholder}
             </Text>
           </View>
-          <ChevronDown size={17} color={isFilled ? '#0056b3' : '#94a3b8'} />
+          <ChevronDown size={17} color={isFilled ? colors.primary : colors.textMuted} />
         </TouchableOpacity>
       </View>
     );
@@ -402,8 +411,8 @@ export default function TeacherRatingScreen() {
           <RefreshControl
             refreshing={refreshing}
             onRefresh={() => void fetchData(true)}
-            tintColor="#0056b3"
-            colors={['#0056b3']}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
             progressViewOffset={10}
           />
         }
@@ -412,34 +421,34 @@ export default function TeacherRatingScreen() {
         {/* Header Bersih & Modern */}
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
-            <View style={styles.categoryPill}>
-            
-            </View>
-            <View style={styles.datePill}>
-              <CalendarDays size={12} color="#0056b3" style={{ marginRight: 4 }} />
-              <Text style={styles.datePillText}>{shortDate}</Text>
+            <View style={styles.categoryPill} />
+            <View style={[styles.datePill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+              <CalendarDays size={12} color={colors.primary} style={{ marginRight: 4 }} />
+              <Text style={[styles.datePillText, { color: colors.textSecondary }]}>{shortDate}</Text>
             </View>
           </View>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Penilaian Guru</Text>
-          <Text style={styles.headerSubtitle}>
+          <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
             Catat kehadiran dan evaluasi kegiatan belajar mengajar di kelas
           </Text>
         </View>
 
         {/* Card Formulir Utama */}
-        <View style={styles.formCard}>
+        <View style={[styles.formCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           {loading ? (
             <View style={styles.loadingContainer}>
-              <ActivityIndicator size="large" color="#0056b3" />
-              <Text style={styles.loadingText}>Menyiapkan data penilaian...</Text>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={[styles.loadingText, { color: colors.textMuted }]}>Menyiapkan data penilaian...</Text>
             </View>
           ) : (
             <>
               <View style={styles.formStepHeader}>
-                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>01</Text></View>
+                <View style={[styles.stepNumber, { backgroundColor: colors.accentSoft }]}>
+                  <Text style={[styles.stepNumberText, { color: colors.accentText }]}>01</Text>
+                </View>
                 <View>
-                  <Text style={styles.stepTitle}>Atur jadwal</Text>
-                  <Text style={styles.stepSubtitle}>Pilih kelas, waktu, dan mata pelajaran</Text>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>Atur jadwal</Text>
+                  <Text style={[styles.stepSubtitle, { color: colors.textMuted }]}>Pilih kelas, waktu, dan mata pelajaran</Text>
                 </View>
               </View>
               {renderSelectField(
@@ -447,14 +456,14 @@ export default function TeacherRatingScreen() {
                 major ?? undefined,
                 'Pilih jurusan',
                 'major',
-                <Layers size={16} color={major ? '#0056b3' : '#64748b'} />
+                <Layers size={16} color={major ? colors.primary : colors.textMuted} />
               )}
               {renderSelectField(
                 'Kelas',
                 selectedClass?.name,
                 major ? 'Pilih kelas' : 'Pilih jurusan terlebih dahulu',
                 'class',
-                <School size={16} color={selectedClass ? '#0056b3' : '#64748b'} />,
+                <School size={16} color={selectedClass ? colors.primary : colors.textMuted} />,
                 !major
               )}
               {renderSelectField(
@@ -462,20 +471,22 @@ export default function TeacherRatingScreen() {
                 selectedPeriod ? `${selectedPeriod.label} · (${selectedPeriod.start} - ${selectedPeriod.end})` : undefined,
                 'Pilih jam pelajaran',
                 'period',
-                <Clock size={16} color={selectedPeriod ? '#0056b3' : '#64748b'} />
+                <Clock size={16} color={selectedPeriod ? colors.primary : colors.textMuted} />
               )}
               {renderSelectField(
                 'Mata Pelajaran',
                 selectedSubject?.name,
                 'Pilih mata pelajaran',
                 'subject',
-                <BookOpen size={16} color={selectedSubject ? '#0056b3' : '#64748b'} />
+                <BookOpen size={16} color={selectedSubject ? colors.primary : colors.textMuted} />
               )}
               <View style={[styles.formStepHeader, styles.nextFormStep]}>
-                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>02</Text></View>
+                <View style={[styles.stepNumber, { backgroundColor: colors.accentSoft }]}>
+                  <Text style={[styles.stepNumberText, { color: colors.accentText }]}>02</Text>
+                </View>
                 <View>
-                  <Text style={styles.stepTitle}>Tentukan kehadiran</Text>
-                  <Text style={styles.stepSubtitle}>Pilih guru dan status kehadirannya</Text>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>Tentukan kehadiran</Text>
+                  <Text style={[styles.stepSubtitle, { color: colors.textMuted }]}>Pilih guru dan status kehadirannya</Text>
                 </View>
               </View>
               {renderSelectField(
@@ -483,7 +494,7 @@ export default function TeacherRatingScreen() {
                 selectedTeacher?.name,
                 subjectId ? 'Pilih guru pengampu' : 'Pilih mata pelajaran terlebih dahulu',
                 'teacher',
-                <User size={16} color={selectedTeacher ? '#0056b3' : '#64748b'} />,
+                <User size={16} color={selectedTeacher ? colors.primary : colors.textMuted} />,
                 !subjectId
               )}
 
@@ -496,21 +507,30 @@ export default function TeacherRatingScreen() {
                     onPress={() => setTeacherPresent(true)}
                     style={[
                       styles.presenceBtn,
-                      teacherPresent === true ? styles.presenceBtnHadirActive : styles.presenceBtnDefault,
+                      teacherPresent === true
+                        ? { backgroundColor: colors.successSoft, borderColor: colors.success }
+                        : { backgroundColor: colors.inputBg, borderColor: colors.border },
                     ]}
                   >
-                    <View style={[styles.presenceIconCircle, teacherPresent === true && styles.presenceIconCircleHadir]}>
-                      <UserCheck size={16} color={teacherPresent === true ? '#16a34a' : '#64748b'} />
+                    <View
+                      style={[
+                        styles.presenceIconCircle,
+                        { backgroundColor: teacherPresent === true ? colors.successSoft : colors.neutralSoft },
+                      ]}
+                    >
+                      <UserCheck size={16} color={teacherPresent === true ? colors.successText : colors.textMuted} />
                     </View>
                     <Text
                       style={[
                         styles.presenceBtnText,
-                        teacherPresent === true ? styles.presenceTextHadir : styles.presenceTextDefault,
+                        teacherPresent === true
+                          ? { color: colors.successText, fontFamily: Typography.fontFamily.bold }
+                          : { color: colors.textMuted },
                       ]}
                     >
                       Guru Hadir
                     </Text>
-                    {teacherPresent === true && <Check size={15} color="#16a34a" />}
+                    {teacherPresent === true && <Check size={15} color={colors.successText} />}
                   </TouchableOpacity>
 
                   <TouchableOpacity
@@ -521,62 +541,105 @@ export default function TeacherRatingScreen() {
                     }}
                     style={[
                       styles.presenceBtn,
-                      teacherPresent === false ? styles.presenceBtnKosongActive : styles.presenceBtnDefault,
+                      teacherPresent === false
+                        ? { backgroundColor: colors.dangerSoft, borderColor: colors.danger }
+                        : { backgroundColor: colors.inputBg, borderColor: colors.border },
                     ]}
                   >
-                    <View style={[styles.presenceIconCircle, teacherPresent === false && styles.presenceIconCircleKosong]}>
-                      <UserX size={16} color={teacherPresent === false ? '#dc2626' : '#64748b'} />
+                    <View
+                      style={[
+                        styles.presenceIconCircle,
+                        { backgroundColor: teacherPresent === false ? colors.dangerSoft : colors.neutralSoft },
+                      ]}
+                    >
+                      <UserX size={16} color={teacherPresent === false ? colors.dangerText : colors.textMuted} />
                     </View>
                     <Text
                       style={[
                         styles.presenceBtnText,
-                        teacherPresent === false ? styles.presenceTextKosong : styles.presenceTextDefault,
+                        teacherPresent === false
+                          ? { color: colors.dangerText, fontFamily: Typography.fontFamily.bold }
+                          : { color: colors.textMuted },
                       ]}
                     >
                       Tidak Hadir
                     </Text>
-                    {teacherPresent === false && <Check size={15} color="#dc2626" />}
+                    {teacherPresent === false && <Check size={15} color={colors.dangerText} />}
                   </TouchableOpacity>
                 </View>
               </View>
 
               {classes.length === 0 && (
-                <View style={styles.alertBanner}>
-                  <AlertCircle size={15} color="#dc2626" style={{ marginRight: 6 }} />
-                  <Text style={styles.alertBannerText}>
+                <View
+                  style={[
+                    styles.alertBanner,
+                    {
+                      backgroundColor: colors.dangerSoft,
+                      borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : '#fca5a5',
+                    },
+                  ]}
+                >
+                  <AlertCircle size={15} color={colors.dangerText} style={{ marginRight: 6 }} />
+                  <Text style={[styles.alertBannerText, { color: colors.dangerText }]}>
                     Akun belum terhubung ke kelas atau server belum sinkron.
                   </Text>
                 </View>
               )}
 
               {holiday ? (
-                <View style={[styles.notice, styles.noticeHoliday]}>
-                  <AlertCircle size={15} color="#b91c1c" />
-                  <Text style={styles.noticeHolidayText}>
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.dangerSoft,
+                      borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : '#fecaca',
+                    },
+                  ]}
+                >
+                  <AlertCircle size={15} color={colors.dangerText} />
+                  <Text style={[styles.noticeHolidayText, { color: colors.dangerText }]}>
                     Hari ini libur ({holiday.name}); penilaian dinonaktifkan.
                   </Text>
                 </View>
               ) : activePeriodId === null ? (
-                <View style={[styles.notice, styles.noticeInfo]}>
-                  <Clock size={15} color="#0056b3" />
-                  <Text style={styles.noticeInfoText}>
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <Clock size={15} color={colors.primary} />
+                  <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
                     Pengisian hanya dapat disimpan saat jam pelajaran sedang berlangsung.
                   </Text>
                 </View>
               ) : periodId !== activePeriodId ? (
-                <View style={[styles.notice, styles.noticeInfo]}>
-                  <Clock size={15} color="#0056b3" />
-                  <Text style={styles.noticeInfoText}>
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <Clock size={15} color={colors.primary} />
+                  <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
                     Pilih jam pelajaran yang sedang berlangsung untuk mengisi penilaian.
                   </Text>
                 </View>
               ) : null}
 
               <View style={[styles.formStepHeader, styles.nextFormStep]}>
-                <View style={styles.stepNumber}><Text style={styles.stepNumberText}>03</Text></View>
+                <View style={[styles.stepNumber, { backgroundColor: colors.accentSoft }]}>
+                  <Text style={[styles.stepNumberText, { color: colors.accentText }]}>03</Text>
+                </View>
                 <View>
-                  <Text style={styles.stepTitle}>Lengkapi penilaian</Text>
-                  <Text style={styles.stepSubtitle}>Isi nilai atau catatan sesuai kehadiran</Text>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>Lengkapi penilaian</Text>
+                  <Text style={[styles.stepSubtitle, { color: colors.textMuted }]}>Isi nilai atau catatan sesuai kehadiran</Text>
                 </View>
               </View>
 
@@ -593,26 +656,40 @@ export default function TeacherRatingScreen() {
                           onPress={() => setRating(option.value)}
                           style={[
                             styles.ratingCard,
-                            isSelected ? styles.ratingCardSelected : styles.ratingCardDefault,
+                            isSelected
+                              ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
+                              : { backgroundColor: colors.inputBg, borderColor: colors.border },
                           ]}
                         >
                           <View style={styles.ratingLeft}>
-                            <View style={[styles.ratingBadge, isSelected ? styles.ratingBadgeSelected : styles.ratingBadgeDefault]}>
-                              <Star size={12} color={isSelected ? '#ffffff' : '#64748b'} fill={isSelected ? '#ffffff' : 'none'} />
-                              <Text style={[styles.ratingBadgeText, isSelected ? styles.ratingBadgeTextSelected : styles.ratingBadgeTextDefault]}>
+                            <View
+                              style={[
+                                styles.ratingBadge,
+                                isSelected
+                                  ? { backgroundColor: colors.primarySolid }
+                                  : { backgroundColor: colors.neutralSoft },
+                              ]}
+                            >
+                              <Star size={12} color={isSelected ? '#ffffff' : colors.textMuted} fill={isSelected ? '#ffffff' : 'none'} />
+                              <Text
+                                style={[
+                                  styles.ratingBadgeText,
+                                  isSelected ? styles.ratingBadgeTextSelected : { color: colors.textSecondary },
+                                ]}
+                              >
                                 {option.value}
                               </Text>
                             </View>
                             <View style={styles.ratingCopy}>
-                              <Text style={[styles.ratingTitle, isSelected && styles.ratingTitleSelected]}>
+                              <Text style={[styles.ratingTitle, { color: isSelected ? colors.primary : colors.text }]}>
                                 {option.label}
                               </Text>
-                              <Text style={styles.ratingDesc}>{option.criteria}</Text>
+                              <Text style={[styles.ratingDesc, { color: colors.textMuted }]}>{option.criteria}</Text>
                             </View>
                           </View>
                           {isSelected && (
                             <View style={styles.checkCircleBox}>
-                              <CheckCircle2 size={18} color="#0056b3" />
+                              <CheckCircle2 size={18} color={colors.primary} />
                             </View>
                           )}
                         </TouchableOpacity>
@@ -621,9 +698,17 @@ export default function TeacherRatingScreen() {
                   </View>
                 </View>
               ) : teacherPresent === false ? (
-                <View style={[styles.notice, styles.noticeInfo]}>
-                  <AlertCircle size={15} color="#0056b3" />
-                  <Text style={styles.noticeInfoText}>
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <AlertCircle size={15} color={colors.primary} />
+                  <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
                     Nilai tidak perlu diisi. Catatan wajib menjelaskan ketidakhadiran guru.
                   </Text>
                 </View>
@@ -635,7 +720,7 @@ export default function TeacherRatingScreen() {
                   <Text style={[styles.fieldLabel, { color: colors.text }]}>
                     Catatan ({teacherPresent === false ? 'Wajib' : 'Opsional'})
                   </Text>
-                  <Text style={styles.charCount}>{note.length}/500</Text>
+                  <Text style={[styles.charCount, { color: colors.textMuted }]}>{note.length}/500</Text>
                 </View>
                 <TextInput
                   value={note}
@@ -643,11 +728,18 @@ export default function TeacherRatingScreen() {
                   placeholder={teacherPresent === false
                     ? 'Jelaskan alasan atau keterangan guru tidak hadir...'
                     : 'Tambahkan catatan keterangan mengajar...'}
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.textMuted}
                   multiline
                   maxLength={500}
                   textAlignVertical="top"
-                  style={styles.noteInput}
+                  style={[
+                    styles.noteInput,
+                    {
+                      backgroundColor: colors.inputBg,
+                      borderColor: colors.border,
+                      color: colors.text,
+                    },
+                  ]}
                 />
               </View>
 
@@ -656,7 +748,7 @@ export default function TeacherRatingScreen() {
                 activeOpacity={0.85}
                 disabled={!canSubmit}
                 onPress={() => void submitRating()}
-                style={[styles.submitButton, !canSubmit && styles.disabledButton]}
+                style={[styles.submitButton, { backgroundColor: colors.primarySolid }, !canSubmit && styles.disabledButton]}
               >
                 {saving ? (
                   <ActivityIndicator color="#ffffff" />
@@ -675,23 +767,23 @@ export default function TeacherRatingScreen() {
         <View style={styles.savedSection}>
           <View style={styles.savedHeader}>
             <View style={styles.savedTitleRow}>
-              <View style={styles.savedIconCircle}>
-                <BookOpen size={15} color="#0056b3" />
+              <View style={[styles.savedIconCircle, { backgroundColor: colors.primarySoft }]}>
+                <BookOpen size={15} color={colors.primary} />
               </View>
               <View>
                 <Text style={[styles.savedTitle, { color: colors.text }]}>Penilaian Hari Ini</Text>
-                <Text style={styles.savedDate}>{formattedDate}</Text>
+                <Text style={[styles.savedDate, { color: colors.textMuted }]}>{formattedDate}</Text>
               </View>
             </View>
-            <View style={styles.countBadge}>
-              <Text style={styles.countBadgeText}>{savedEntries.length} Tersimpan</Text>
+            <View style={[styles.countBadge, { backgroundColor: colors.primarySoft }]}>
+              <Text style={[styles.countBadgeText, { color: colors.primary }]}>{savedEntries.length} Tersimpan</Text>
             </View>
           </View>
 
           {savedEntries.length === 0 ? (
-            <View style={styles.emptySavedBox}>
-              <Clock size={24} color="#cbd5e1" style={{ marginBottom: 6 }} />
-              <Text style={styles.emptySavedText}>
+            <View style={[styles.emptySavedBox, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Clock size={24} color={colors.textMuted} style={{ marginBottom: 6 }} />
+              <Text style={[styles.emptySavedText, { color: colors.textMuted }]}>
                 Belum ada penilaian guru yang disimpan hari ini.
               </Text>
             </View>
@@ -699,34 +791,52 @@ export default function TeacherRatingScreen() {
             savedEntries.map((entry, index) => (
               <View
                 key={entry.evaluation_id ?? entry.schedule_id ?? index}
-                style={styles.savedCard}
+                style={[styles.savedCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
               >
                 <View style={styles.savedCardTop}>
-                  <View style={styles.timeTag}>
-                    <Clock size={11} color="#0056b3" style={{ marginRight: 4 }} />
-                    <Text style={styles.timeTagText}>{entry.period} ({entry.start} - {entry.end})</Text>
+                  <View style={[styles.timeTag, { backgroundColor: colors.primarySoft }]}>
+                    <Clock size={11} color={colors.primary} style={{ marginRight: 4 }} />
+                    <Text style={[styles.timeTagText, { color: colors.primary }]}>{entry.period} ({entry.start} - {entry.end})</Text>
                   </View>
-                  <View style={[styles.presencePill, entry.teacher_present ? styles.pillHadir : styles.pillKosong]}>
-                    <Text style={[styles.presencePillText, entry.teacher_present ? styles.pillTextHadir : styles.pillTextKosong]}>
+                  <View
+                    style={[
+                      styles.presencePill,
+                      { backgroundColor: entry.teacher_present ? colors.successSoft : colors.dangerSoft },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.presencePillText,
+                        { color: entry.teacher_present ? colors.successText : colors.dangerText },
+                      ]}
+                    >
                       {entry.teacher_present ? 'Hadir' : 'Tidak Hadir'}
                     </Text>
                   </View>
                 </View>
 
-                <Text style={styles.savedSubject}>{entry.subject}</Text>
-                <Text style={styles.savedDetails}>
+                <Text style={[styles.savedSubject, { color: colors.text }]}>{entry.subject}</Text>
+                <Text style={[styles.savedDetails, { color: colors.textMuted }]}>
                   {entry.teacher} • {entry.class}
                 </Text>
 
                 <View style={styles.savedCardFooter}>
-                  <View style={styles.ratingBadgeSm}>
-                    <Star size={11} color="#ca8a04" fill="#ca8a04" style={{ marginRight: 4 }} />
-                    <Text style={styles.ratingBadgeSmText}>
+                  <View
+                    style={[
+                      styles.ratingBadgeSm,
+                      {
+                        backgroundColor: colors.warningSoft,
+                        borderColor: isDark ? 'rgba(251, 191, 36, 0.35)' : '#fef08a',
+                      },
+                    ]}
+                  >
+                    <Star size={11} color={colors.warning} fill={colors.warning} style={{ marginRight: 4 }} />
+                    <Text style={[styles.ratingBadgeSmText, { color: colors.warningText }]}>
                       {entry.rating_label || entry.rating || (entry.teacher_present === false ? 'Tidak dinilai' : '—')}
                     </Text>
                   </View>
                   {entry.note && (
-                    <Text style={styles.savedNote} numberOfLines={1}>"{entry.note}"</Text>
+                    <Text style={[styles.savedNote, { color: colors.textMuted }]} numberOfLines={1}>"{entry.note}"</Text>
                   )}
                 </View>
               </View>
@@ -743,7 +853,7 @@ export default function TeacherRatingScreen() {
         statusBarTranslucent={true}
         onRequestClose={() => setPicker(null)}
       >
-        <View style={styles.modalOverlay}>
+        <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
           {/* Backdrop Touch to Close */}
           <Pressable style={styles.backdropPressable} onPress={() => setPicker(null)} />
 
@@ -751,47 +861,50 @@ export default function TeacherRatingScreen() {
           <View
             style={[
               styles.bottomSheetCard,
-              { paddingBottom: Math.max(insets.bottom, 20) + 16 },
+              {
+                backgroundColor: colors.surface,
+                paddingBottom: Math.max(insets.bottom, 20) + 16,
+              },
             ]}
           >
             {/* Grab Handle */}
-            <View style={styles.dragHandle} />
+            <View style={[styles.dragHandle, { backgroundColor: colors.border }]} />
 
             {/* Header Modal */}
             <View style={styles.sheetHeader}>
               <View style={styles.sheetHeaderLeft}>
-                <View style={styles.sheetIconBox}>
+                <View style={[styles.sheetIconBox, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
                   {pickerInfo.icon}
                 </View>
                 <View>
-                  <Text style={styles.sheetTitle}>{pickerInfo.title}</Text>
-                  <Text style={styles.sheetSubtitle}>Pilih salah satu dari daftar berikut</Text>
+                  <Text style={[styles.sheetTitle, { color: colors.text }]}>{pickerInfo.title}</Text>
+                  <Text style={[styles.sheetSubtitle, { color: colors.textMuted }]}>Pilih salah satu dari daftar berikut</Text>
                 </View>
               </View>
               <TouchableOpacity
                 onPress={() => setPicker(null)}
-                style={styles.sheetCloseBtn}
+                style={[styles.sheetCloseBtn, { backgroundColor: colors.neutralSoft }]}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               >
-                <X size={17} color="#64748b" />
+                <X size={17} color={colors.textMuted} />
               </TouchableOpacity>
             </View>
 
             {/* Search Input jika opsi > 4 */}
             {pickerChoices.length > 4 && (
-              <View style={styles.sheetSearchContainer}>
-                <Search size={15} color="#94a3b8" style={{ marginRight: 8 }} />
+              <View style={[styles.sheetSearchContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Search size={15} color={colors.textMuted} style={{ marginRight: 8 }} />
                 <TextInput
                   value={pickerSearch}
                   onChangeText={setPickerSearch}
                   placeholder="Cari pilihan..."
-                  placeholderTextColor="#94a3b8"
-                  style={styles.sheetSearchInput}
+                  placeholderTextColor={colors.textMuted}
+                  style={[styles.sheetSearchInput, { color: colors.text }]}
                   autoCorrect={false}
                 />
                 {pickerSearch.length > 0 && (
                   <TouchableOpacity onPress={() => setPickerSearch('')}>
-                    <X size={15} color="#94a3b8" />
+                    <X size={15} color={colors.textMuted} />
                   </TouchableOpacity>
                 )}
               </View>
@@ -819,24 +932,27 @@ export default function TeacherRatingScreen() {
                     onPress={() => selectPickerChoice(choice)}
                     style={[
                       styles.choiceItem,
-                      isSelected ? styles.choiceItemSelected : styles.choiceItemDefault,
+                      isSelected
+                        ? { backgroundColor: colors.primarySoft, borderColor: colors.primary }
+                        : { backgroundColor: colors.inputBg, borderColor: colors.border },
                     ]}
                   >
                     <View style={styles.choiceCopy}>
                       <Text
                         style={[
                           styles.choiceLabel,
-                          isSelected && styles.choiceLabelSelected,
+                          { color: isSelected ? colors.primary : colors.text },
+                          isSelected && { fontFamily: Typography.fontFamily.bold },
                         ]}
                       >
                         {choice.label}
                       </Text>
                       {choice.detail && (
-                        <Text style={styles.choiceDetail}>{choice.detail}</Text>
+                        <Text style={[styles.choiceDetail, { color: colors.textMuted }]}>{choice.detail}</Text>
                       )}
                     </View>
                     {isSelected && (
-                      <CheckCircle2 size={18} color="#0056b3" />
+                      <CheckCircle2 size={18} color={colors.primary} />
                     )}
                   </TouchableOpacity>
                 );
@@ -845,13 +961,13 @@ export default function TeacherRatingScreen() {
               {/* Tampilan Kosong Ramah */}
               {filteredPickerChoices.length === 0 && (
                 <View style={styles.emptySheetBox}>
-                  <View style={styles.emptyIconCircle}>
-                    <AlertCircle size={26} color="#0056b3" />
+                  <View style={[styles.emptyIconCircle, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
+                    <AlertCircle size={26} color={colors.primary} />
                   </View>
-                  <Text style={styles.emptySheetTitle}>
+                  <Text style={[styles.emptySheetTitle, { color: colors.text }]}>
                     {pickerSearch ? 'Tidak Ditemukan' : 'Data Belum Tersedia'}
                   </Text>
-                  <Text style={styles.emptySheetSub}>
+                  <Text style={[styles.emptySheetSub, { color: colors.textMuted }]}>
                     {pickerSearch
                       ? `Tidak ada pilihan yang cocok untuk "${pickerSearch}".`
                       : 'Data kelas/jadwal belum termuat dari server. Pastikan backend Laravel sudah berjalan.'}
@@ -859,7 +975,7 @@ export default function TeacherRatingScreen() {
                   <View style={styles.emptyBtnRow}>
                     <TouchableOpacity
                       activeOpacity={0.8}
-                      style={styles.emptyRetryBtn}
+                      style={[styles.emptyRetryBtn, { backgroundColor: colors.primarySolid }]}
                       onPress={() => {
                         setPicker(null);
                         void fetchData(true);
@@ -870,10 +986,10 @@ export default function TeacherRatingScreen() {
                     </TouchableOpacity>
                     <TouchableOpacity
                       activeOpacity={0.8}
-                      style={styles.emptyCancelBtn}
+                      style={[styles.emptyCancelBtn, { backgroundColor: colors.neutralSoft }]}
                       onPress={() => setPicker(null)}
                     >
-                      <Text style={styles.emptyCancelBtnText}>Tutup</Text>
+                      <Text style={[styles.emptyCancelBtnText, { color: colors.textMuted }]}>Tutup</Text>
                     </TouchableOpacity>
                   </View>
                 </View>

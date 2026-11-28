@@ -2,21 +2,23 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   ScrollView,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { LockKeyhole, ShieldCheck } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useTheme } from '../../src/context/ThemeContext';
 import { getErrorMessage } from '../../src/services/api';
 
 export default function ChangePasswordScreen() {
   const { changePassword } = useAuth();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -46,25 +48,30 @@ export default function ChangePasswordScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <ScrollView
         contentContainerStyle={styles.keyboard}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.content}>
-          <View style={styles.iconCircle}>
-            <ShieldCheck size={32} color="#0056b3" />
+          <View style={[styles.iconCircle, { backgroundColor: colors.primarySoft }]}>
+            <ShieldCheck size={32} color={colors.primary} />
           </View>
-          <Text style={styles.title}>Amankan akun Anda</Text>
-          <Text style={styles.subtitle}>
+          <Text style={[styles.title, { color: colors.text }]}>Amankan akun Anda</Text>
+          <Text style={[styles.subtitle, { color: colors.textMuted }]}>
             Untuk melanjutkan, buat kata sandi baru. Gunakan minimal 8 karakter.
           </Text>
 
           <View style={styles.form}>
-            <View style={styles.inputContainer}>
-              <LockKeyhole size={19} color="#64748b" />
+            <View
+              style={[
+                styles.inputContainer,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <LockKeyhole size={19} color={colors.textMuted} />
               <TextInput
                 value={password}
                 onChangeText={(value) => {
@@ -72,15 +79,20 @@ export default function ChangePasswordScreen() {
                   setErrorMessage(null);
                 }}
                 placeholder="Kata sandi baru"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.textMuted}
                 secureTextEntry
                 autoCapitalize="none"
                 autoComplete="new-password"
-                style={styles.input}
+                style={[styles.input, { color: colors.text }]}
               />
             </View>
-            <View style={styles.inputContainer}>
-              <LockKeyhole size={19} color="#64748b" />
+            <View
+              style={[
+                styles.inputContainer,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+            >
+              <LockKeyhole size={19} color={colors.textMuted} />
               <TextInput
                 value={confirmation}
                 onChangeText={(value) => {
@@ -88,21 +100,21 @@ export default function ChangePasswordScreen() {
                   setErrorMessage(null);
                 }}
                 placeholder="Ulangi kata sandi baru"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={colors.textMuted}
                 secureTextEntry
                 autoCapitalize="none"
                 autoComplete="new-password"
-                style={styles.input}
+                style={[styles.input, { color: colors.text }]}
               />
             </View>
 
-            {errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
+            {errorMessage && <Text style={[styles.error, { color: colors.dangerText }]}>{errorMessage}</Text>}
 
             <TouchableOpacity
               onPress={submit}
               disabled={loading}
               activeOpacity={0.85}
-              style={[styles.button, loading && styles.buttonDisabled]}
+              style={[styles.button, { backgroundColor: colors.primarySolid }, loading && styles.buttonDisabled]}
             >
               {loading ? (
                 <ActivityIndicator color="#fff" />
@@ -118,20 +130,19 @@ export default function ChangePasswordScreen() {
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1, backgroundColor: '#f3f8ff' },
+  safeArea: { flex: 1 },
   keyboard: { flexGrow: 1, justifyContent: 'center' },
   content: { paddingHorizontal: 28, paddingVertical: 36 },
   iconCircle: {
     width: 68,
     height: 68,
     borderRadius: 22,
-    backgroundColor: '#dceeff',
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 24,
   },
-  title: { color: '#0f172a', fontSize: 26, fontWeight: '700' },
-  subtitle: { color: '#64748b', fontSize: 15, lineHeight: 23, marginTop: 10 },
+  title: { fontSize: 26, fontWeight: '700' },
+  subtitle: { fontSize: 15, lineHeight: 23, marginTop: 10 },
   form: { gap: 14, marginTop: 30 },
   inputContainer: {
     minHeight: 54,
@@ -139,18 +150,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
     paddingHorizontal: 16,
-    backgroundColor: '#fff',
     borderWidth: 1,
-    borderColor: '#e2e8f0',
     borderRadius: 14,
   },
-  input: { flex: 1, color: '#0f172a', fontSize: 15, paddingVertical: 14 },
-  error: { color: '#dc2626', fontSize: 14, lineHeight: 20 },
+  input: { flex: 1, fontSize: 15, paddingVertical: 14 },
+  error: { fontSize: 14, lineHeight: 20 },
   button: {
     minHeight: 54,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#0056b3',
     borderRadius: 16,
     marginTop: 4,
     shadowColor: '#0056b3',

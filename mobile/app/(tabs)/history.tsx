@@ -37,7 +37,7 @@ interface HistoryItem {
 }
 
 export default function HistoryScreen() {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [items, setItems] = useState<HistoryItem[]>([]);
@@ -130,27 +130,39 @@ export default function HistoryScreen() {
         <View style={styles.filterRow}>
           <TouchableOpacity
             onPress={() => handleFilterChange('all')}
-            style={[styles.filterChip, activeFilter === 'all' && styles.filterChipActive]}
+            style={[
+              styles.filterChip,
+              { backgroundColor: colors.inputBg, borderColor: colors.border },
+              activeFilter === 'all' && { backgroundColor: colors.primarySolid, borderColor: colors.primarySolid },
+            ]}
           >
-            <Text style={[styles.filterText, activeFilter === 'all' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: colors.textMuted }, activeFilter === 'all' && styles.filterTextActive]}>
               Semua
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => handleFilterChange('terlambat')}
-            style={[styles.filterChip, activeFilter === 'terlambat' && styles.filterChipActiveWarning]}
+            style={[
+              styles.filterChip,
+              { backgroundColor: colors.inputBg, borderColor: colors.border },
+              activeFilter === 'terlambat' && styles.filterChipActiveWarning,
+            ]}
           >
-            <Text style={[styles.filterText, activeFilter === 'terlambat' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: colors.textMuted }, activeFilter === 'terlambat' && styles.filterTextActive]}>
               Terlambat
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
             onPress={() => handleFilterChange('kosong')}
-            style={[styles.filterChip, activeFilter === 'kosong' && styles.filterChipActiveDanger]}
+            style={[
+              styles.filterChip,
+              { backgroundColor: colors.inputBg, borderColor: colors.border },
+              activeFilter === 'kosong' && styles.filterChipActiveDanger,
+            ]}
           >
-            <Text style={[styles.filterText, activeFilter === 'kosong' && styles.filterTextActive]}>
+            <Text style={[styles.filterText, { color: colors.textMuted }, activeFilter === 'kosong' && styles.filterTextActive]}>
               Guru Kosong
             </Text>
           </TouchableOpacity>
@@ -199,9 +211,9 @@ export default function HistoryScreen() {
               return (
                 <View>
                   {showDateHeader && (
-                    <View style={styles.dateHeaderRow}>
-                      <Calendar size={13} color="#0056b3" style={{ marginRight: 6 }} />
-                      <Text style={styles.dateHeaderText}>
+                    <View style={[styles.dateHeaderRow, { backgroundColor: colors.primarySoft }]}>
+                      <Calendar size={13} color={colors.primary} style={{ marginRight: 6 }} />
+                      <Text style={[styles.dateHeaderText, { color: colors.primary }]}>
                         {formatDateHeader(item.date)}
                       </Text>
                     </View>
@@ -209,22 +221,30 @@ export default function HistoryScreen() {
 
                   <View style={styles.historyRow}>
                     <View style={styles.timelineColumn}>
-                      <Text style={styles.timelineTime}>{item.start}</Text>
-                      <View style={styles.timelineDot} />
-                      <View style={styles.timelineLine} />
+                      <Text style={[styles.timelineTime, { color: colors.primary }]}>{item.start}</Text>
+                      <View
+                        style={[
+                          styles.timelineDot,
+                          {
+                            backgroundColor: colors.accent,
+                            borderColor: colors.accentSoft,
+                          },
+                        ]}
+                      />
+                      <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />
                     </View>
-                    <View style={styles.historyCard}>
+                    <View style={[styles.historyCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
                       <View style={styles.cardInner}>
                         <View style={styles.cardHeaderRow}>
-                          <View style={styles.timeTag}>
-                            <Clock size={11} color="#0056b3" style={{ marginRight: 4 }} />
-                            <Text style={styles.timeTagText}>
+                          <View style={[styles.timeTag, { backgroundColor: colors.primarySoft }]}>
+                            <Clock size={11} color={colors.primary} style={{ marginRight: 4 }} />
+                            <Text style={[styles.timeTagText, { color: colors.primary }]}>
                               {item.end} · {item.period}
                             </Text>
                           </View>
                           {item.type === 'penilaian' ? (
-                            <View style={styles.ratingTag}>
-                              <Text style={styles.ratingTagText}>
+                            <View style={[styles.ratingTag, { backgroundColor: colors.accentSoft, borderColor: isDark ? 'rgba(251, 146, 60, 0.35)' : '#fed7aa' }]}>
+                              <Text style={[styles.ratingTagText, { color: colors.accentText }]}>
                                 {item.teacher_present === false ? 'Tidak hadir' : item.rating_label}
                               </Text>
                             </View>
@@ -233,26 +253,26 @@ export default function HistoryScreen() {
                           )}
                         </View>
 
-                        <Text style={styles.subjectText}>{item.subject}</Text>
+                        <Text style={[styles.subjectText, { color: colors.text }]}>{item.subject}</Text>
 
                         <View style={styles.teacherRow}>
-                          <User size={13} color="#64748b" style={{ marginRight: 5 }} />
-                          <Text style={styles.teacherText}>{item.teacher}</Text>
+                          <User size={13} color={colors.textMuted} style={{ marginRight: 5 }} />
+                          <Text style={[styles.teacherText, { color: colors.textSecondary }]}>{item.teacher}</Text>
                         </View>
 
                         {item.note && (
-                          <View style={styles.noteBox}>
-                            <MessageSquare size={12} color="#64748b" style={{ marginRight: 5, marginTop: 2 }} />
-                            <Text style={styles.noteText}>"{item.note}"</Text>
+                          <View style={[styles.noteBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                            <MessageSquare size={12} color={colors.textMuted} style={{ marginRight: 5, marginTop: 2 }} />
+                            <Text style={[styles.noteText, { color: colors.textMuted }]}>"{item.note}"</Text>
                           </View>
                         )}
 
-                        <View style={styles.cardFooter}>
-                          <Text style={styles.footerRecorded}>
+                        <View style={[styles.cardFooter, { borderTopColor: colors.borderSubtle }]}>
+                          <Text style={[styles.footerRecorded, { color: colors.textMuted }]}>
                             Dicatat oleh: <Text style={{ fontFamily: Typography.fontFamily.semiBold }}>{item.recorded_by}</Text>
                           </Text>
                           {item.arrived_at && (
-                            <Text style={styles.footerArrived}>
+                            <Text style={[styles.footerArrived, { color: colors.success }]}>
                               Tiba: {item.arrived_at.substring(0, 5)} WIB
                             </Text>
                           )}

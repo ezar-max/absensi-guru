@@ -29,7 +29,7 @@ const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get('window');
 
 export default function LoginScreen() {
   const { login } = useAuth();
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
   const [usernameOrNis, setUsernameOrNis] = useState('');
   const [password, setPassword] = useState('');
@@ -94,8 +94,8 @@ export default function LoginScreen() {
 
   return (
     <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
-      <View style={[styles.rootContainer, { backgroundColor: '#f3f8ff' }]}>
-        <StatusBar style="dark" />
+      <View style={[styles.rootContainer, { backgroundColor: colors.bg }]}>
+        <StatusBar style={isDark ? 'light' : 'dark'} />
 
         {/* Top Decorative Blue Waves (matching the reference design) */}
         <View style={styles.topWaveContainer} pointerEvents="none">
@@ -107,13 +107,13 @@ export default function LoginScreen() {
           >
             <Defs>
               <LinearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="100%">
-                <Stop offset="0%" stopColor="#bae6fd" stopOpacity="0.6" />
-                <Stop offset="60%" stopColor="#e0f2fe" stopOpacity="0.4" />
-                <Stop offset="100%" stopColor="#f3f8ff" stopOpacity="0" />
+                <Stop offset="0%" stopColor={isDark ? '#123e73' : '#bae6fd'} stopOpacity="0.6" />
+                <Stop offset="60%" stopColor={isDark ? '#0e2d54' : '#e0f2fe'} stopOpacity="0.4" />
+                <Stop offset="100%" stopColor={colors.bg} stopOpacity="0" />
               </LinearGradient>
               <LinearGradient id="wave2" x1="100%" y1="0%" x2="0%" y2="100%">
-                <Stop offset="0%" stopColor="#7dd3fc" stopOpacity="0.4" />
-                <Stop offset="100%" stopColor="#f3f8ff" stopOpacity="0" />
+                <Stop offset="0%" stopColor={isDark ? '#1b4b87' : '#7dd3fc'} stopOpacity="0.4" />
+                <Stop offset="100%" stopColor={colors.bg} stopOpacity="0" />
               </LinearGradient>
             </Defs>
             <Path
@@ -141,11 +141,11 @@ export default function LoginScreen() {
               {/* Tombol Pengaturan Server */}
               <TouchableOpacity
                 onPress={openServerSettings}
-                style={styles.serverSettingsBtn}
+                style={[styles.serverSettingsBtn, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
                 hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 activeOpacity={0.8}
               >
-                <Server size={18} color="#0056b3" />
+                <Server size={18} color={colors.primary} />
               </TouchableOpacity>
 
               <Image
@@ -153,29 +153,35 @@ export default function LoginScreen() {
                 style={styles.logoImage}
                 resizeMode="contain"
               />
-              <Text style={styles.schoolNameLine1}>SMKN 1</Text>
-              <Text style={styles.schoolNameLine2}>GUNUNG PUTRI</Text>
+              <Text style={[styles.schoolNameLine1, { color: colors.primary }]}>SMKN 1</Text>
+              <Text style={[styles.schoolNameLine2, { color: colors.text }]}>GUNUNG PUTRI</Text>
 
-              <Text style={styles.welcomeTitle}>Selamat Datang</Text>
-              <Text style={styles.welcomeSubtitle}>Silakan login untuk melanjutkan</Text>
+              <Text style={[styles.welcomeTitle, { color: colors.text }]}>Selamat Datang</Text>
+              <Text style={[styles.welcomeSubtitle, { color: colors.textMuted }]}>Silakan login untuk melanjutkan</Text>
             </View>
 
             {/* Login Form Section */}
-            <View style={styles.formSection}>
+            <View style={[styles.formSection, { backgroundColor: colors.surface, borderColor: colors.border }]}>
               {errorMessage && (
                 <TouchableOpacity
                   onPress={openServerSettings}
                   activeOpacity={0.88}
-                  style={styles.errorAlert}
+                  style={[
+                    styles.errorAlert,
+                    {
+                      backgroundColor: colors.dangerSoft,
+                      borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : '#fca5a5',
+                    },
+                  ]}
                 >
-                  <Text style={styles.errorText}>{errorMessage}</Text>
-                  <Text style={styles.errorHint}>Ketuk untuk periksa / ubah alamat IP Server</Text>
+                  <Text style={[styles.errorText, { color: colors.dangerText }]}>{errorMessage}</Text>
+                  <Text style={[styles.errorHint, { color: colors.dangerText }]}>Ketuk untuk periksa / ubah alamat IP Server</Text>
                 </TouchableOpacity>
               )}
 
               {/* Input Username atau NIS */}
-              <View style={styles.inputContainer}>
-                <User size={18} color="#94a3b8" style={styles.inputLeftIcon} />
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <User size={18} color={colors.textMuted} style={styles.inputLeftIcon} />
                 <TextInput
                   value={usernameOrNis}
                   onChangeText={(text) => {
@@ -183,16 +189,16 @@ export default function LoginScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="Username atau NIS"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.text }]}
                 />
               </View>
 
               {/* Input Password */}
-              <View style={styles.inputContainer}>
-                <Lock size={18} color="#94a3b8" style={styles.inputLeftIcon} />
+              <View style={[styles.inputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+                <Lock size={18} color={colors.textMuted} style={styles.inputLeftIcon} />
                 <TextInput
                   value={password}
                   onChangeText={(text) => {
@@ -200,10 +206,10 @@ export default function LoginScreen() {
                     if (errorMessage) setErrorMessage(null);
                   }}
                   placeholder="Password"
-                  placeholderTextColor="#94a3b8"
+                  placeholderTextColor={colors.textMuted}
                   secureTextEntry={!showPassword}
                   autoCapitalize="none"
-                  style={styles.textInput}
+                  style={[styles.textInput, { color: colors.text }]}
                 />
                 <TouchableOpacity
                   onPress={() => setShowPassword(!showPassword)}
@@ -211,9 +217,9 @@ export default function LoginScreen() {
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                 >
                   {showPassword ? (
-                    <EyeOff size={18} color="#94a3b8" />
+                    <EyeOff size={18} color={colors.textMuted} />
                   ) : (
-                    <Eye size={18} color="#94a3b8" />
+                    <Eye size={18} color={colors.textMuted} />
                   )}
                 </TouchableOpacity>
               </View>
@@ -223,7 +229,7 @@ export default function LoginScreen() {
                 onPress={handleLogin}
                 disabled={loading}
                 activeOpacity={0.88}
-                style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+                style={[styles.loginButton, { backgroundColor: colors.primarySolid }, loading && styles.loginButtonDisabled]}
               >
                 {loading ? (
                   <ActivityIndicator color="#ffffff" size="small" />
@@ -236,9 +242,9 @@ export default function LoginScreen() {
               </TouchableOpacity>
 
               <View style={styles.subtextContainer}>
-                <View style={styles.subtextLine} />
-                <Text style={styles.subtextContent}>Absensi lebih mudah, lebih cepat</Text>
-                <View style={styles.subtextLine} />
+                <View style={[styles.subtextLine, { backgroundColor: colors.border }]} />
+                <Text style={[styles.subtextContent, { color: colors.textMuted }]}>Absensi lebih mudah, lebih cepat</Text>
+                <View style={[styles.subtextLine, { backgroundColor: colors.border }]} />
               </View>
             </View>
 
@@ -272,7 +278,7 @@ export default function LoginScreen() {
                 >
                   <Path
                     d={`M0,0 L${SCREEN_WIDTH},0 L${SCREEN_WIDTH},12 C${SCREEN_WIDTH * 0.7},32 ${SCREEN_WIDTH * 0.3},2 0,20 Z`}
-                    fill="#f3f8ff"
+                    fill={colors.bg}
                   />
                 </Svg>
               </View>
@@ -292,61 +298,68 @@ export default function LoginScreen() {
           transparent={true}
           onRequestClose={() => setServerModalVisible(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalCard}>
+          <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
+            <View style={[styles.modalCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
               <View style={styles.modalHeader}>
                 <View style={styles.modalTitleRow}>
-                  <Server size={20} color="#0056b3" style={{ marginRight: 8 }} />
-                  <Text style={styles.modalTitle}>Alamat Server Backend</Text>
+                  <Server size={20} color={colors.primary} style={{ marginRight: 8 }} />
+                  <Text style={[styles.modalTitle, { color: colors.text }]}>Alamat Server Backend</Text>
                 </View>
                 <TouchableOpacity onPress={() => setServerModalVisible(false)} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-                  <X size={20} color="#64748b" />
+                  <X size={20} color={colors.textMuted} />
                 </TouchableOpacity>
               </View>
 
-              <Text style={styles.modalSubtitle}>
+              <Text style={[styles.modalSubtitle, { color: colors.textMuted }]}>
                 Masukkan URL API Laravel di laptop Anda. Pastikan HP dan laptop terhubung ke Wi-Fi yang sama.
               </Text>
 
-              <View style={styles.serverInputContainer}>
+              <View style={[styles.serverInputContainer, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
                 <TextInput
                   value={serverUrlInput}
                   onChangeText={setServerUrlInput}
-                  placeholder="http://192.168.18.106:8000/api"
-                  placeholderTextColor="#94a3b8"
+                  placeholder="http://192.168.1.15:8000/api"
+                  placeholderTextColor={colors.textMuted}
                   autoCapitalize="none"
                   autoCorrect={false}
-                  style={styles.serverTextInput}
+                  style={[styles.serverTextInput, { color: colors.text }]}
                 />
               </View>
 
               {/* Tombol Preset Cepat */}
               <View style={styles.presetContainer}>
                 <TouchableOpacity
-                  onPress={() => setServerUrlInput('http://192.168.18.106:8000/api')}
-                  style={styles.presetChip}
+                  onPress={() => setServerUrlInput('http://192.168.1.15:8000/api')}
+                  style={[styles.presetChip, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
                 >
-                  <Text style={styles.presetChipText}>Wi-Fi Laptop (192.168.18.106)</Text>
+                  <Text style={[styles.presetChipText, { color: colors.primary }]}>Wi-Fi Laptop (192.168.1.15)</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={() => setServerUrlInput('http://10.0.2.2:8000/api')}
-                  style={styles.presetChip}
+                  style={[styles.presetChip, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}
                 >
-                  <Text style={styles.presetChipText}>Emulator (10.0.2.2)</Text>
+                  <Text style={[styles.presetChipText, { color: colors.primary }]}>Emulator (10.0.2.2)</Text>
                 </TouchableOpacity>
               </View>
 
               {/* Status Hasil Tes Koneksi */}
               {testStatus && (
-                <View style={[styles.testStatusBox, testStatus.success ? styles.testStatusSuccess : styles.testStatusFail]}>
+                <View
+                  style={[
+                    styles.testStatusBox,
+                    testStatus.success
+                      ? { backgroundColor: colors.successSoft, borderWidth: 1, borderColor: isDark ? 'rgba(52, 211, 153, 0.35)' : '#bbf7d0' }
+                      : { backgroundColor: colors.dangerSoft, borderWidth: 1, borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : '#fecaca' },
+                  ]}
+                >
                   {testStatus.loading ? (
-                    <ActivityIndicator size="small" color="#0056b3" />
+                    <ActivityIndicator size="small" color={colors.primary} />
                   ) : testStatus.success ? (
-                    <CheckCircle2 size={16} color="#16a34a" style={{ marginRight: 6 }} />
+                    <CheckCircle2 size={16} color={colors.success} style={{ marginRight: 6 }} />
                   ) : (
-                    <AlertCircle size={16} color="#dc2626" style={{ marginRight: 6 }} />
+                    <AlertCircle size={16} color={colors.dangerText} style={{ marginRight: 6 }} />
                   )}
-                  <Text style={[styles.testStatusText, testStatus.success ? styles.testTextSuccess : styles.testTextFail]}>
+                  <Text style={[styles.testStatusText, { color: testStatus.success ? colors.successText : colors.dangerText }]}>
                     {testStatus.loading ? 'Sedang mengetes koneksi...' : testStatus.message}
                   </Text>
                 </View>
@@ -357,15 +370,15 @@ export default function LoginScreen() {
                 <TouchableOpacity
                   onPress={handleTestConnection}
                   disabled={testStatus?.loading}
-                  style={styles.testButton}
+                  style={[styles.testButton, { backgroundColor: colors.surface, borderColor: colors.primary }]}
                 >
-                  <RefreshCw size={15} color="#0056b3" style={{ marginRight: 6 }} />
-                  <Text style={styles.testButtonText}>Tes Koneksi</Text>
+                  <RefreshCw size={15} color={colors.primary} style={{ marginRight: 6 }} />
+                  <Text style={[styles.testButtonText, { color: colors.primary }]}>Tes Koneksi</Text>
                 </TouchableOpacity>
 
                 <TouchableOpacity
                   onPress={handleSaveServerUrl}
-                  style={styles.saveButton}
+                  style={[styles.saveButton, { backgroundColor: colors.primarySolid }]}
                 >
                   <Text style={styles.saveButtonText}>Simpan & Terapkan</Text>
                 </TouchableOpacity>

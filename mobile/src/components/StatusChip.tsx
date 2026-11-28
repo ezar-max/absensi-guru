@@ -4,7 +4,15 @@ import { Check, Clock, X, Info, AlertTriangle, CircleDashed } from 'lucide-react
 import { useTheme } from '../context/ThemeContext';
 import { Radius, Typography } from '../constants/theme';
 
-export type StatusType = 'hadir' | 'terlambat' | 'kosong' | 'izin' | 'sakit' | 'dinas' | 'belum_mulai' | 'belum_diabsen';
+export type StatusType =
+  | 'hadir'
+  | 'terlambat'
+  | 'kosong'
+  | 'izin'
+  | 'sakit'
+  | 'dinas'
+  | 'belum_mulai'
+  | 'belum_diabsen';
 
 interface StatusChipProps {
   status: StatusType;
@@ -12,79 +20,84 @@ interface StatusChipProps {
 }
 
 export const StatusChip: React.FC<StatusChipProps> = ({ status, lateMinutes = 0 }) => {
-  const { colors } = useTheme();
+  const { colors, isDark } = useTheme();
 
-  let label = '';
-  let Icon = Check;
-  let textColor = colors.text;
-  let bgColor = colors.neutralSoft;
-  let borderColor = colors.border;
+  const statusConfig = (() => {
+    switch (status) {
+      case 'hadir':
+        return {
+          label: 'Hadir Tepat Waktu',
+          Icon: Check,
+          textColor: isDark ? '#6ee7b7' : '#059669',
+          bgColor: isDark ? 'rgba(16, 185, 129, 0.16)' : '#ecfdf5',
+          borderColor: isDark ? 'rgba(52, 211, 153, 0.35)' : '#a7f3d0',
+        };
+      case 'terlambat':
+        return {
+          label: lateMinutes > 0 ? `Terlambat +${lateMinutes}m` : 'Terlambat',
+          Icon: Clock,
+          textColor: isDark ? '#fcd34d' : '#d97706',
+          bgColor: isDark ? 'rgba(245, 158, 11, 0.16)' : '#fffbeb',
+          borderColor: isDark ? 'rgba(251, 191, 36, 0.35)' : '#fde68a',
+        };
+      case 'kosong':
+        return {
+          label: 'Guru Kosong',
+          Icon: X,
+          textColor: isDark ? '#fca5a5' : '#dc2626',
+          bgColor: isDark ? 'rgba(239, 68, 68, 0.16)' : '#fef2f2',
+          borderColor: isDark ? 'rgba(248, 113, 113, 0.35)' : '#fecaca',
+        };
+      case 'izin':
+        return {
+          label: 'Izin',
+          Icon: Info,
+          textColor: isDark ? '#7dd3fc' : '#0056b3',
+          bgColor: isDark ? 'rgba(56, 189, 248, 0.16)' : '#eaf3ff',
+          borderColor: isDark ? 'rgba(125, 211, 252, 0.35)' : '#bfdbfe',
+        };
+      case 'sakit':
+        return {
+          label: 'Sakit',
+          Icon: Info,
+          textColor: isDark ? '#67e8f9' : '#0e7490',
+          bgColor: isDark ? 'rgba(6, 182, 212, 0.16)' : '#ecfeff',
+          borderColor: isDark ? 'rgba(103, 232, 249, 0.35)' : '#a5f3fc',
+        };
+      case 'dinas':
+        return {
+          label: 'Tugas Dinas',
+          Icon: Info,
+          textColor: isDark ? '#93c5fd' : '#0284c7',
+          bgColor: isDark ? 'rgba(59, 130, 246, 0.16)' : '#f0f9ff',
+          borderColor: isDark ? 'rgba(147, 197, 253, 0.35)' : '#bae6fd',
+        };
+      case 'belum_diabsen':
+        return {
+          label: 'Belum Diabsen',
+          Icon: AlertTriangle,
+          textColor: isDark ? '#fdba74' : '#ea580c',
+          bgColor: isDark ? 'rgba(249, 115, 22, 0.16)' : '#fff7ed',
+          borderColor: isDark ? 'rgba(253, 186, 116, 0.35)' : '#fed7aa',
+        };
+      case 'belum_mulai':
+      default:
+        return {
+          label: 'Belum Mulai',
+          Icon: CircleDashed,
+          textColor: colors.textMuted,
+          bgColor: colors.neutralSoft,
+          borderColor: colors.border,
+        };
+    }
+  })();
 
-  switch (status) {
-    case 'hadir':
-      label = 'Hadir Tepat Waktu';
-      Icon = Check;
-      textColor = '#059669';
-      bgColor = '#ecfdf5';
-      borderColor = '#a7f3d0';
-      break;
-    case 'terlambat':
-      label = lateMinutes > 0 ? `Terlambat +${lateMinutes}m` : 'Terlambat';
-      Icon = Clock;
-      textColor = '#d97706';
-      bgColor = '#fffbeb';
-      borderColor = '#fde68a';
-      break;
-    case 'kosong':
-      label = 'Guru Kosong';
-      Icon = X;
-      textColor = '#dc2626';
-      bgColor = '#fef2f2';
-      borderColor = '#fecaca';
-      break;
-    case 'izin':
-      label = 'Izin';
-      Icon = Info;
-      textColor = '#0056b3';
-      bgColor = '#eaf3ff';
-      borderColor = '#bfdbfe';
-      break;
-    case 'sakit':
-      label = 'Sakit';
-      Icon = Info;
-      textColor = '#0e7490';
-      bgColor = '#ecfeff';
-      borderColor = '#a5f3fc';
-      break;
-    case 'dinas':
-      label = 'Tugas Dinas';
-      Icon = Info;
-      textColor = '#0284c7';
-      bgColor = '#f0f9ff';
-      borderColor = '#bae6fd';
-      break;
-    case 'belum_mulai':
-      label = 'Belum Mulai';
-      Icon = CircleDashed;
-      textColor = '#64748b';
-      bgColor = '#f8fafc';
-      borderColor = '#e2e8f0';
-      break;
-    case 'belum_diabsen':
-      label = 'Belum Diabsen';
-      Icon = AlertTriangle;
-      textColor = '#ea580c';
-      bgColor = '#fff7ed';
-      borderColor = '#fed7aa';
-      break;
-  }
+  const { label, Icon, textColor, bgColor, borderColor } = statusConfig;
 
   return (
     <View style={[styles.container, { backgroundColor: bgColor, borderColor }]}>
       <Icon size={12} color={textColor} strokeWidth={2.3} style={styles.icon} />
-      <Text style={[styles.text, { color: textColor }]}>
-        {label}
-      </Text>
+      <Text style={[styles.text, { color: textColor }]}>{label}</Text>
     </View>
   );
 };
@@ -105,6 +118,5 @@ const styles = StyleSheet.create({
   text: {
     fontFamily: Typography.fontFamily.semiBold,
     fontSize: 11,
-    lineHeight: 15,
   },
 });

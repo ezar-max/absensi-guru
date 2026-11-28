@@ -220,7 +220,7 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={[styles.progressHero, { backgroundColor: colors.primary }]}>
+        <View style={[styles.progressHero, { backgroundColor: colors.primarySolid }]}>
           <View pointerEvents="none" style={styles.heroOrbLarge} />
           <View pointerEvents="none" style={styles.heroOrbSmall} />
           <View style={styles.heroHeader}>
@@ -257,14 +257,14 @@ export default function HomeScreen() {
         <View style={styles.statsRow}>
           <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[styles.statIcon, { backgroundColor: colors.successSoft }]}>
-              <CheckCircle size={18} color="#059669" />
+              <CheckCircle size={18} color={colors.success} />
             </View>
             <Text style={[styles.statNumber, { color: colors.text }]}>{stats.filled}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Sudah Diisi Hari Ini</Text>
           </View>
           <View style={[styles.statCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <View style={[styles.statIcon, { backgroundColor: colors.warningSoft }]}>
-              <CircleDashed size={18} color="#d97706" />
+              <CircleDashed size={18} color={colors.warning} />
             </View>
             <Text style={[styles.statNumber, { color: colors.text }]}>{stats.pending}</Text>
             <Text style={[styles.statLabel, { color: colors.textMuted }]}>Belum Diisi</Text>
@@ -272,7 +272,7 @@ export default function HomeScreen() {
         </View>
 
         {holiday && (
-          <View style={[styles.holidayCard, { backgroundColor: colors.surface }]}>
+          <View style={[styles.holidayCard, { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1 }]}>
             <Text style={[styles.holidayTitle, { color: colors.text }]}>Hari ini libur sekolah</Text>
             <Text style={[styles.holidayText, { color: colors.textMuted }]}>{holiday.name}</Text>
           </View>
@@ -281,7 +281,7 @@ export default function HomeScreen() {
         <TouchableOpacity
           activeOpacity={0.88}
           onPress={() => router.push('/(tabs)/rating')}
-          style={[styles.startButton, { backgroundColor: colors.primary }]}
+          style={[styles.startButton, { backgroundColor: colors.primarySolid }]}
         >
           <View style={styles.startCopy}>
             <Text style={styles.startTitle}>Mulai Monitoring</Text>
@@ -309,7 +309,7 @@ export default function HomeScreen() {
         ) : (
           activities.map((item) => (
             <View key={item.evaluation_id ?? item.schedule_id} style={[styles.activityRow, { borderBottomColor: colors.border }]}>
-              <View style={styles.activityIcon}>
+              <View style={[styles.activityIcon, { backgroundColor: colors.primarySoft }]}>
                 <Star size={15} color={colors.primary} />
               </View>
               <View style={styles.activityCopy}>
@@ -318,7 +318,7 @@ export default function HomeScreen() {
                   {item.subject} · {item.teacher}
                 </Text>
               </View>
-              <Text style={[styles.activityRating, { color: item.teacher_present === false || item.rating === 'kurang' ? '#dc2626' : '#059669' }]}>
+              <Text style={[styles.activityRating, { color: item.teacher_present === false || item.rating === 'kurang' ? colors.dangerText : colors.successText }]}>
                 {item.teacher_present === false ? 'Tidak hadir' : item.rating_label}
               </Text>
             </View>
@@ -332,7 +332,7 @@ export default function HomeScreen() {
         animationType="fade"
         onRequestClose={() => setNotificationsVisible(false)}
       >
-        <View style={styles.modalRoot}>
+        <View style={[styles.modalRoot, { backgroundColor: colors.overlay }]}>
           <Pressable style={StyleSheet.absoluteFill} onPress={() => setNotificationsVisible(false)} />
           <View style={[styles.notificationCard, { backgroundColor: colors.surface }]}>
             <View style={styles.notificationHeader}>
@@ -387,7 +387,7 @@ export default function HomeScreen() {
                     {!reminder.read && (
                       <TouchableOpacity
                         onPress={() => void markReminderRead(reminder)}
-                        style={[styles.reminderButton, { backgroundColor: colors.primary }]}
+                        style={[styles.reminderButton, { backgroundColor: colors.primarySolid }]}
                       >
                         <Text style={styles.reminderButtonText}>Tandai dibaca</Text>
                       </TouchableOpacity>

@@ -15,15 +15,24 @@ import {
   LogOut,
   Shield,
   BookOpen,
+  Sun,
+  Moon,
+  Smartphone,
 } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Typography } from '../../src/constants/theme';
 
+const THEME_OPTIONS = [
+  { key: 'system' as const, label: 'Sistem', Icon: Smartphone },
+  { key: 'light' as const, label: 'Terang', Icon: Sun },
+  { key: 'dark' as const, label: 'Gelap', Icon: Moon },
+];
+
 export default function ProfileScreen() {
   const { user, classes, logout, appLockEnabled, setAppLockEnabled } = useAuth();
   const router = useRouter();
-  const { colors } = useTheme();
+  const { mode, isDark, colors, setMode } = useTheme();
   const insets = useSafeAreaInsets();
 
   const [loggingOut, setLoggingOut] = useState(false);
@@ -80,7 +89,6 @@ export default function ProfileScreen() {
     );
   };
 
-  // Inisial avatar
   const initials = (user?.name || 'Sekretaris')
     .split(' ')
     .filter(Boolean)
@@ -90,18 +98,23 @@ export default function ProfileScreen() {
 
   return (
     <SafeAreaView edges={['top', 'left', 'right']} style={[styles.container, { backgroundColor: colors.bg }]}>
-      <ScrollView contentContainerStyle={[styles.scrollContent, { paddingBottom: 96 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 96 + insets.bottom }]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header Title */}
         <View style={styles.header}>
           <Text style={[styles.headerTitle, { color: colors.text }]}>Profil & Pengaturan</Text>
-          <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>Kelola akun sekretaris dan preferensi aplikasi</Text>
+          <Text style={[styles.headerSubtitle, { color: colors.textMuted }]}>
+            Kelola akun sekretaris dan preferensi aplikasi
+          </Text>
         </View>
 
         {/* Profil Sekretaris Card */}
-        <View style={styles.profileCard}>
+        <View style={[styles.profileCard, { backgroundColor: colors.primarySolid }]}>
           <View style={styles.profileAccent} />
-          <View style={styles.avatarCircle}>
-            <Text style={styles.avatarInitials}>{initials}</Text>
+          <View style={[styles.avatarCircle, { backgroundColor: isDark ? '#0f172a' : '#ffffff' }]}>
+            <Text style={[styles.avatarInitials, { color: colors.primary }]}>{initials}</Text>
           </View>
           <View style={styles.profileDetails}>
             <Text style={styles.userName}>{user?.name}</Text>
@@ -113,56 +126,121 @@ export default function ProfileScreen() {
               <Text style={styles.userEmail}>{user?.email}</Text>
             )}
 
-            <View style={styles.roleBadge}>
-              <Shield size={12} color="#0056b3" style={{ marginRight: 4 }} />
-              <Text style={styles.roleText}>Sekretaris Kelas</Text>
+            <View style={[styles.roleBadge, { backgroundColor: isDark ? 'rgba(255,255,255,0.16)' : '#eaf3ff' }]}>
+              <Shield size={12} color={isDark ? '#ffffff' : '#0056b3'} style={{ marginRight: 4 }} />
+              <Text style={[styles.roleText, { color: isDark ? '#ffffff' : '#0056b3' }]}>Sekretaris Kelas</Text>
             </View>
           </View>
         </View>
 
         {/* Kelas yang Ditugaskan */}
-        <View style={styles.sectionCard}>
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.sectionHeaderRow}>
-            <BookOpen size={16} color="#0056b3" style={{ marginRight: 6 }} />
-            <Text style={styles.sectionTitle}>Kelas yang Ditugaskan</Text>
+            <BookOpen size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Kelas yang Ditugaskan</Text>
           </View>
 
           <View style={styles.classesList}>
             {classes.length > 0 ? (
               classes.map((c) => (
-                <View key={c.id} style={styles.classItem}>
-                  <View style={styles.classDot} />
-                  <Text style={styles.className}>{c.name}</Text>
+                <View
+                  key={c.id}
+                  style={[
+                    styles.classItem,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <View style={[styles.classDot, { backgroundColor: colors.primary }]} />
+                  <Text style={[styles.className, { color: colors.primary }]}>{c.name}</Text>
                 </View>
               ))
             ) : (
-              <Text style={styles.emptyText}>Tidak ada kelas yang terhubung ke akun Anda</Text>
+              <Text style={[styles.emptyText, { color: colors.textMuted }]}>
+                Tidak ada kelas yang terhubung ke akun Anda
+              </Text>
             )}
           </View>
         </View>
 
-        <View style={styles.sectionCard}>
+        {/* Tema Aplikasi */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
           <View style={styles.sectionHeaderRow}>
-            <Shield size={16} color="#0056b3" style={{ marginRight: 6 }} />
-            <Text style={styles.sectionTitle}>Keamanan Aplikasi</Text>
+            {isDark ? (
+              <Moon size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            ) : (
+              <Sun size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            )}
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Tema Aplikasi</Text>
           </View>
-          <View style={styles.serverInfoBox}>
-            <Text style={styles.serverInfoLabel}>
+          <Text style={[styles.themeHint, { color: colors.textMuted }]}>
+            Sesuaikan tampilan terang, gelap, atau ikuti tema sistem perangkat.
+          </Text>
+          <View style={styles.themeOptionsRow}>
+            {THEME_OPTIONS.map(({ key, label, Icon }) => {
+              const active = mode === key;
+              return (
+                <TouchableOpacity
+                  key={key}
+                  onPress={() => void setMode(key)}
+                  activeOpacity={0.8}
+                  style={[
+                    styles.themeBtn,
+                    {
+                      backgroundColor: active ? colors.primarySoft : colors.inputBg,
+                      borderColor: active ? colors.primary : colors.border,
+                    },
+                  ]}
+                >
+                  <Icon size={14} color={active ? colors.primary : colors.textMuted} />
+                  <Text
+                    style={[
+                      styles.themeBtnText,
+                      {
+                        color: active ? colors.primary : colors.textMuted,
+                        fontFamily: active ? Typography.fontFamily.bold : Typography.fontFamily.medium,
+                      },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Keamanan Aplikasi */}
+        <View style={[styles.sectionCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+          <View style={styles.sectionHeaderRow}>
+            <Shield size={16} color={colors.primary} style={{ marginRight: 6 }} />
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>Keamanan Aplikasi</Text>
+          </View>
+          <View style={[styles.serverInfoBox, { backgroundColor: colors.inputBg, borderColor: colors.border }]}>
+            <Text style={[styles.serverInfoLabel, { color: colors.textMuted }]}>
               {appLockEnabled
                 ? 'Kunci biometrik aktif setiap kali kembali ke aplikasi.'
                 : 'Kunci biometrik belum aktif. Login tetap menggunakan kata sandi.'}
             </Text>
           </View>
           <TouchableOpacity
-            style={styles.serverConfigBtn}
+            style={[
+              styles.serverConfigBtn,
+              {
+                backgroundColor: colors.primarySoft,
+                borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+              },
+            ]}
             onPress={handleAppLockSettings}
             disabled={updatingAppLock}
             activeOpacity={0.8}
           >
             {updatingAppLock ? (
-              <ActivityIndicator size="small" color="#0056b3" />
+              <ActivityIndicator size="small" color={colors.primary} />
             ) : (
-              <Text style={styles.serverConfigBtnText}>
+              <Text style={[styles.serverConfigBtnText, { color: colors.primary }]}>
                 {appLockEnabled ? 'Nonaktifkan Kunci Aplikasi' : 'Atur Kunci Biometrik'}
               </Text>
             )}
@@ -170,36 +248,49 @@ export default function ProfileScreen() {
         </View>
 
         {/* Tentang Aplikasi & Sekolah */}
-        <View style={styles.aboutCard}>
+        <View
+          style={[
+            styles.aboutCard,
+            {
+              backgroundColor: colors.accentSoft,
+              borderColor: isDark ? 'rgba(251, 146, 60, 0.32)' : '#fed7aa',
+            },
+          ]}
+        >
           <Image
             source={require('../../assets/logo-tutwuri.png')}
             style={styles.aboutLogo}
             resizeMode="contain"
           />
-          <Text style={styles.aboutSchoolName}>SMKN 1 GUNUNGPUTRI</Text>
-          <Text style={styles.aboutAppTitle}>Sistem Absensi Guru Digital</Text>
-          <Text style={styles.aboutVersion}>Versi 1.0.0 — Build 2026</Text>
-          <Text style={styles.aboutMotto}>"Disiplin Hari Ini, Prestasi Esok Nanti"</Text>
+          <Text style={[styles.aboutSchoolName, { color: colors.accentText }]}>SMKN 1 GUNUNGPUTRI</Text>
+          <Text style={[styles.aboutAppTitle, { color: colors.text }]}>Sistem Absensi Guru Digital</Text>
+          <Text style={[styles.aboutVersion, { color: colors.textMuted }]}>Versi 1.0.1 — Build 2026</Text>
+          <Text style={[styles.aboutMotto, { color: colors.accent }]}>"Disiplin Hari Ini, Prestasi Esok Nanti"</Text>
         </View>
 
         {/* Tombol Logout */}
         <TouchableOpacity
           onPress={handleLogout}
           disabled={loggingOut}
-          style={styles.logoutBtn}
+          style={[
+            styles.logoutBtn,
+            {
+              backgroundColor: colors.dangerSoft,
+              borderColor: isDark ? 'rgba(248, 113, 113, 0.38)' : '#fca5a5',
+            },
+          ]}
           activeOpacity={0.85}
         >
           {loggingOut ? (
-            <ActivityIndicator size="small" color="#dc2626" />
+            <ActivityIndicator size="small" color={colors.dangerText} />
           ) : (
             <>
-              <LogOut size={16} color="#dc2626" style={{ marginRight: 8 }} />
-              <Text style={styles.logoutText}>Keluar dari Aplikasi</Text>
+              <LogOut size={16} color={colors.dangerText} style={{ marginRight: 8 }} />
+              <Text style={[styles.logoutText, { color: colors.dangerText }]}>Keluar dari Aplikasi</Text>
             </>
           )}
         </TouchableOpacity>
       </ScrollView>
-
     </SafeAreaView>
   );
 }
@@ -218,16 +309,13 @@ const styles = StyleSheet.create({
   headerTitle: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 22,
-    color: '#0f172a',
   },
   headerSubtitle: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 12,
-    color: '#64748b',
     marginTop: 2,
   },
   profileCard: {
-    backgroundColor: '#0056b3',
     borderRadius: 24,
     padding: 18,
     flexDirection: 'row',
@@ -254,7 +342,6 @@ const styles = StyleSheet.create({
     width: 72,
     height: 72,
     borderRadius: 36,
-    backgroundColor: '#ffffff',
     borderWidth: 4,
     borderColor: 'rgba(255,255,255,0.38)',
     alignItems: 'center',
@@ -269,7 +356,6 @@ const styles = StyleSheet.create({
   avatarInitials: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 22,
-    color: '#0056b3',
     letterSpacing: 1,
   },
   profileDetails: { flex: 1, alignItems: 'flex-start' },
@@ -285,7 +371,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 12,
     marginTop: 4,
-    borderWidth: 0,
   },
   nisText: {
     fontFamily: Typography.fontFamily.semiBold,
@@ -301,7 +386,6 @@ const styles = StyleSheet.create({
   roleBadge: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eaf3ff',
     paddingVertical: 4,
     paddingHorizontal: 10,
     borderRadius: 20,
@@ -310,15 +394,12 @@ const styles = StyleSheet.create({
   roleText: {
     fontFamily: Typography.fontFamily.semiBold,
     fontSize: 11,
-    color: '#0056b3',
   },
   sectionCard: {
-    backgroundColor: '#ffffff',
     borderRadius: 22,
     padding: 16,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: '#f1f5f9',
     shadowColor: '#0f172a',
     shadowOffset: { width: 0, height: 1.5 },
     shadowOpacity: 0.06,
@@ -333,7 +414,6 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 14,
-    color: '#0f172a',
   },
   classesList: {
     flexDirection: 'row',
@@ -343,60 +423,30 @@ const styles = StyleSheet.create({
   classItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#eff6ff',
     paddingVertical: 6,
     paddingHorizontal: 12,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#bfdbfe',
   },
   classDot: {
     width: 6,
     height: 6,
     borderRadius: 3,
-    backgroundColor: '#0056b3',
     marginRight: 6,
   },
   className: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 13,
-    color: '#0056b3',
   },
   emptyText: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 12,
-    color: '#94a3b8',
     fontStyle: 'italic',
   },
-  serverInfoBox: {
-    backgroundColor: '#f8fafc',
-    padding: 10,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    marginBottom: 10,
-  },
-  serverInfoLabel: {
-    fontFamily: Typography.fontFamily.medium,
-    fontSize: 11,
-    color: '#64748b',
-    marginBottom: 2,
-  },
-  serverConfigBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-    borderRadius: 8,
-    backgroundColor: '#eff6ff',
-    borderWidth: 1,
-    borderColor: '#bfdbfe',
-  },
-  serverConfigBtnText: {
-    fontFamily: Typography.fontFamily.bold,
-    fontSize: 12,
-    color: '#0056b3',
+  themeHint: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 11.5,
+    lineHeight: 16,
   },
   themeOptionsRow: {
     flexDirection: 'row',
@@ -406,36 +456,46 @@ const styles = StyleSheet.create({
   themeBtn: {
     flex: 1,
     height: 38,
-    borderRadius: 8,
-    backgroundColor: '#f8fafc',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: '#e2e8f0',
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
   },
-  themeBtnActive: {
-    backgroundColor: '#eff6ff',
-    borderColor: '#0056b3',
-  },
   themeBtnText: {
-    fontFamily: Typography.fontFamily.medium,
     fontSize: 12,
-    color: '#64748b',
   },
-  themeBtnTextActive: {
-    color: '#0056b3',
+  serverInfoBox: {
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    marginBottom: 10,
+  },
+  serverInfoLabel: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 11.5,
+    lineHeight: 17,
+  },
+  serverConfigBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    borderWidth: 1,
+  },
+  serverConfigBtnText: {
     fontFamily: Typography.fontFamily.bold,
+    fontSize: 12,
   },
   aboutCard: {
-    backgroundColor: '#fff7ed',
     borderRadius: Radius.card,
     padding: 18,
     alignItems: 'center',
     marginBottom: 16,
     borderWidth: 1,
-    borderColor: '#fed7aa',
   },
   aboutLogo: {
     width: 42,
@@ -445,25 +505,21 @@ const styles = StyleSheet.create({
   aboutSchoolName: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 13,
-    color: '#c2410c',
     letterSpacing: 1,
   },
   aboutAppTitle: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: 12,
-    color: '#0f172a',
     marginTop: 1,
   },
   aboutVersion: {
     fontFamily: Typography.fontFamily.regular,
     fontSize: 10,
-    color: '#94a3b8',
     marginTop: 2,
   },
   aboutMotto: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: 11,
-    color: '#ea580c',
     fontStyle: 'italic',
     marginTop: 8,
   },
@@ -471,15 +527,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fef2f2',
     borderWidth: 1.2,
-    borderColor: '#fca5a5',
     paddingVertical: 12,
     borderRadius: Radius.button,
   },
   logoutText: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 13,
-    color: '#dc2626',
   },
 });

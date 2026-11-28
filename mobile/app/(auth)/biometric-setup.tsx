@@ -3,16 +3,17 @@ import {
   AppState,
   ActivityIndicator,
   Platform,
-  SafeAreaView,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { Fingerprint, ScanFace, ShieldCheck } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
+import { useTheme } from '../../src/context/ThemeContext';
 import {
   authenticateWithBiometrics,
   getBiometricAvailability,
@@ -20,6 +21,7 @@ import {
 
 export default function BiometricSetupScreen() {
   const { completePasswordSetup, setAppLockEnabled } = useAuth();
+  const { colors, isDark } = useTheme();
   const router = useRouter();
   const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [availability, setAvailability] = useState({ hasHardware: false, isEnrolled: false });
@@ -97,22 +99,22 @@ export default function BiometricSetupScreen() {
   const BiometricIcon = Platform.OS === 'ios' ? ScanFace : Fingerprint;
 
   return (
-    <SafeAreaView style={styles.safeArea}>
-      <StatusBar style="dark" />
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: colors.bg }]}>
+      <StatusBar style={isDark ? 'light' : 'dark'} />
       <View style={styles.content}>
-        <View style={styles.iconCircle}>
-          <BiometricIcon size={34} color="#0056b3" />
+        <View style={[styles.iconCircle, { backgroundColor: colors.primarySoft }]}>
+          <BiometricIcon size={34} color={colors.primary} />
         </View>
-        <Text style={styles.title}>Aktifkan kunci aplikasi?</Text>
-        <Text style={styles.subtitle}>
+        <Text style={[styles.title, { color: colors.text }]}>Aktifkan kunci aplikasi?</Text>
+        <Text style={[styles.subtitle, { color: colors.textMuted }]}>
           {Platform.OS === 'ios' ? 'Face ID atau Touch ID' : 'Sidik jari atau pengenalan wajah'} akan diminta setiap kali Anda kembali ke aplikasi.
           Biometrik hanya mengunci aplikasi, bukan menggantikan kata sandi login. Fitur ini opsional.
         </Text>
 
         {!checking && !available && (
-          <View style={styles.notice}>
-            <ShieldCheck size={20} color="#64748b" />
-            <Text style={styles.noticeText}>
+          <View style={[styles.notice, { backgroundColor: colors.surfaceSubtle, borderColor: colors.border, borderWidth: 1 }]}>
+            <ShieldCheck size={20} color={colors.textMuted} />
+            <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
               {!availability.hasHardware
                 ? 'Perangkat ini tidak mendukung biometrik. Anda tetap dapat masuk dengan kata sandi.'
                 : 'Belum ada biometrik yang terdaftar di perangkat ini. Anda tetap dapat melanjutkan tanpa kunci biometrik.'}
@@ -127,23 +129,23 @@ export default function BiometricSetupScreen() {
             activeOpacity={0.85}
             style={styles.checkButton}
           >
-            <Text style={styles.checkText}>Periksa kembali biometrik</Text>
+            <Text style={[styles.checkText, { color: colors.primary }]}>Periksa kembali biometrik</Text>
           </TouchableOpacity>
         )}
 
         {!checking && available && (
-          <View style={styles.notice}>
-            <ShieldCheck size={20} color="#16a34a" />
-            <Text style={styles.noticeText}>
+          <View style={[styles.notice, { backgroundColor: colors.successSoft, borderColor: isDark ? 'rgba(52, 211, 153, 0.3)' : '#bbf7d0', borderWidth: 1 }]}>
+            <ShieldCheck size={20} color={colors.success} />
+            <Text style={[styles.noticeText, { color: colors.textSecondary }]}>
               Biometrik siap digunakan untuk mengunci aplikasi setiap kali Anda kembali dari aplikasi lain.
             </Text>
           </View>
         )}
 
-        {errorMessage && <Text style={styles.error}>{errorMessage}</Text>}
+        {errorMessage && <Text style={[styles.error, { color: colors.dangerText }]}>{errorMessage}</Text>}
 
         {checking ? (
-          <ActivityIndicator color="#0056b3" style={styles.loading} />
+          <ActivityIndicator color={colors.primary} style={styles.loading} />
         ) : (
           <>
             {available && (
@@ -151,7 +153,7 @@ export default function BiometricSetupScreen() {
                 onPress={enable}
                 disabled={loading}
                 activeOpacity={0.85}
-                style={[styles.button, loading && styles.buttonDisabled]}
+                style={[styles.button, { backgroundColor: colors.primarySolid }, loading && styles.buttonDisabled]}
               >
                 {loading ? (
                   <ActivityIndicator color="#fff" />
@@ -166,7 +168,7 @@ export default function BiometricSetupScreen() {
               activeOpacity={0.85}
               style={styles.skipButton}
             >
-              <Text style={styles.skipText}>Lewati untuk sekarang</Text>
+              <Text style={[styles.skipText, { color: colors.textSecondary }]}>Lewati untuk sekarang</Text>
             </TouchableOpacity>
           </>
         )}

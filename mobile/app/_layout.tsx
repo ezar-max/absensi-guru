@@ -46,7 +46,7 @@ function RootNavigation() {
   const segments = useSegments();
   const currentRoute = segments.join('/');
   const router = useRouter();
-  const { isDark } = useTheme();
+  const { isDark, colors } = useTheme();
   const redirectingTo = useRef<'/(auth)/login' | '/(auth)/change-password' | '/(tabs)' | null>(null);
   const initialAuthResolved = useRef(false);
   const unlockInProgress = useRef(false);
@@ -192,8 +192,8 @@ function RootNavigation() {
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <ActivityIndicator size="large" color="#2F5BEA" />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg }}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
