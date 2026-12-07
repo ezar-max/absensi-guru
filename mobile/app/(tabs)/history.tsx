@@ -7,15 +7,18 @@ import {
   RefreshControl,
   StyleSheet,
   ActivityIndicator,
+  Modal,
+  TextInput,
+  Alert,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Calendar, Clock, User, MessageSquare } from 'lucide-react-native';
+import { Calendar, Clock, User, MessageSquare, FileText, Pencil, X, Save } from 'lucide-react-native';
 import { useTheme } from '../../src/context/ThemeContext';
 import { Radius, Spacing, Typography } from '../../src/constants/theme';
 import { StatusChip, StatusType } from '../../src/components/StatusChip';
 import { EmptyState } from '../../src/components/EmptyState';
 import { SkeletonCard } from '../../src/components/Skeleton';
-import { api } from '../../src/services/api';
+import { api, getErrorMessage } from '../../src/services/api';
 
 interface HistoryItem {
   id: number;
@@ -27,6 +30,9 @@ interface HistoryItem {
   arrived_at?: string | null;
   late_minutes?: number;
   note: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+  updated_by?: string | null;
   class: string;
   period: string;
   start: string;
@@ -46,6 +52,10 @@ export default function HistoryScreen() {
   const [loadingMore, setLoadingMore] = useState<boolean>(false);
   const [page, setPage] = useState<number>(1);
   const [lastPage, setLastPage] = useState<number>(1);
+  const [selectedItem, setSelectedItem] = useState<HistoryItem | null>(null);
+  const [editingNote, setEditingNote] = useState<boolean>(false);
+  const [noteDraft, setNoteDraft] = useState<string>('');
+  const [savingNote, setSavingNote] = useState<boolean>(false);
 
   // Filter chips: 'all' | 'terlambat' | 'kosong'
   const [activeFilter, setActiveFilter] = useState<'all' | 'terlambat' | 'kosong'>('all');
@@ -104,6 +114,35 @@ export default function HistoryScreen() {
   const handleLoadMore = () => {
     if (!loadingMore && page < lastPage) {
       fetchHistory(page + 1, activeFilter);
+    }
+  };
+
+  const openDetails = (item: HistoryItem, edit = false) => {
+    setSelectedItem(item);
+    setNoteDraft(item.note ?? '');
+    setEditingNote(edit);
+  };
+
+  const saveNote = async () => {
+    if (!selectedItem || selectedItem.type === 'penilaian') return;
+
+    setSavingNote(true);
+    try {
+      const response = await api.patch(`/attendance/${selectedItem.id}`, {
+        note: noteDraft.trim() || null,
+      });
+      const updated = response.data.data;
+      const updateItem = (item: HistoryItem) => item.id === selectedItem.id && item.type !== 'penilaian'
+        ? { ...item, note: updated.note, updated_at: updated.updated_at, updated_by: updated.updated_by }
+        : item;
+
+      setItems((current) => current.map(updateItem));
+      setSelectedItem((current) => current ? updateItem(current) : current);
+      setEditingNote(false);
+    } catch (error) {
+      Alert.alert('Gagal menyimpan', getErrorMessage(error));
+    } finally {
+      setSavingNote(false);
     }
   };
 
@@ -277,6 +316,29 @@ export default function HistoryScreen() {
                             </Text>
                           )}
                         </View>
+
+                        <View style={styles.cardActions}>
+                          <TouchableOpacity
+                            onPress={() => openDetails(item)}
+                            style={[styles.cardAction, { borderColor: colors.border }]}
+                            accessibilityRole="button"
+                            accessibilityLabel="Lihat detail riwayat"
+                          >
+                            <FileText size={14} color={colors.primary} />
+                            <Text style={[styles.cardActionText, { color: colors.primary }]}>Detail</Text>
+                          </TouchableOpacity>
+                          {item.type !== 'penilaian' && (
+                            <TouchableOpacity
+                              onPress={() => openDetails(item, true)}
+                              style={[styles.cardAction, { borderColor: colors.border }]}
+                              accessibilityRole="button"
+                              accessibilityLabel="Edit catatan riwayat"
+                            >
+                              <Pencil size={14} color={colors.textSecondary} />
+                              <Text style={[styles.cardActionText, { color: colors.textSecondary }]}>Edit catatan</Text>
+                            </TouchableOpacity>
+                          )}
+                        </View>
                       </View>
                     </View>
                   </View>
@@ -286,6 +348,164 @@ export default function HistoryScreen() {
           />
         )}
       </View>
+
+      <Modal
+        visible={selectedItem !== null}
+        transparent
+        animationType="slide"
+        onRequestClose={() => {
+          setSelectedItem(null);
+          setEditingNote(false);
+        }}
+      >
+        <View style={[styles.modalOverlay, { backgroundColor: colors.overlay }]}>
+          <View style={[styles.detailSheet, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <View style={styles.detailHeader}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.detailTitle, { color: colors.text }]}>
+                  {editingNote ? 'Edit Catatan Riwayat' : 'Detail Riwayat'}
+                </Text>
+                <Text style={[styles.detailSubtitle, { color: colors.textMuted }]}>
+                  {selectedItem ? formatDateHeader(selectedItem.date) : ''}
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => {
+                  setSelectedItem(null);
+                  setEditingNote(false);
+                }}
+                style={[styles.closeButton, { backgroundColor: colors.inputBg }]}
+                accessibilityRole="button"
+                accessibilityLabel="Tutup detail"
+              >
+                <X size={18} color={colors.textMuted} />
+              </TouchableOpacity>
+            </View>
+
+            {selectedItem && (
+              <>
+                <View style={styles.detailRows}>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Kelas</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>{selectedItem.class}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Mata pelajaran</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>{selectedItem.subject}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Guru</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>{selectedItem.teacher}</Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Jadwal</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>
+                      {selectedItem.period} · {selectedItem.start}–{selectedItem.end}
+                    </Text>
+                  </View>
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>
+                      {selectedItem.type === 'penilaian' ? 'Penilaian' : 'Status'}
+                    </Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>
+                      {selectedItem.type === 'penilaian'
+                        ? (selectedItem.teacher_present === false ? 'Guru tidak hadir' : selectedItem.rating_label || '—')
+                        : selectedItem.status}
+                    </Text>
+                  </View>
+                  {selectedItem.type !== 'penilaian' && (
+                    <>
+                      <View style={styles.detailRow}>
+                        <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Waktu tiba</Text>
+                        <Text style={[styles.detailValue, { color: colors.text }]}>
+                          {selectedItem.arrived_at ? `${selectedItem.arrived_at.substring(0, 5)} WIB` : '—'}
+                        </Text>
+                      </View>
+                      <View style={styles.detailRow}>
+                        <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Keterlambatan</Text>
+                        <Text style={[styles.detailValue, { color: colors.text }]}>
+                          {selectedItem.late_minutes ? `${selectedItem.late_minutes} menit` : 'Tidak terlambat'}
+                        </Text>
+                      </View>
+                    </>
+                  )}
+                  <View style={styles.detailRow}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Dicatat oleh</Text>
+                    <Text style={[styles.detailValue, { color: colors.text }]}>{selectedItem.recorded_by || '—'}</Text>
+                  </View>
+                  {selectedItem.updated_by && (
+                    <View style={styles.detailRow}>
+                      <Text style={[styles.detailLabel, { color: colors.textMuted }]}>Terakhir diubah oleh</Text>
+                      <Text style={[styles.detailValue, { color: colors.text }]}>{selectedItem.updated_by}</Text>
+                    </View>
+                  )}
+                </View>
+
+                <Text style={[styles.noteLabel, { color: colors.text }]}>Catatan</Text>
+                {editingNote ? (
+                  <TextInput
+                    value={noteDraft}
+                    onChangeText={setNoteDraft}
+                    placeholder="Tambahkan catatan..."
+                    placeholderTextColor={colors.textMuted}
+                    multiline
+                    maxLength={500}
+                    textAlignVertical="top"
+                    style={[
+                      styles.noteInput,
+                      { backgroundColor: colors.inputBg, borderColor: colors.border, color: colors.text },
+                    ]}
+                  />
+                ) : (
+                  <Text style={[styles.detailNote, { color: colors.textSecondary, backgroundColor: colors.inputBg }]}>
+                    {selectedItem.note || 'Tidak ada catatan.'}
+                  </Text>
+                )}
+
+                {editingNote ? (
+                  <View style={styles.modalActions}>
+                    <TouchableOpacity
+                      onPress={() => {
+                        setEditingNote(false);
+                        setNoteDraft(selectedItem.note ?? '');
+                      }}
+                      style={[styles.modalButton, { borderColor: colors.border }]}
+                      disabled={savingNote}
+                    >
+                      <Text style={[styles.modalButtonText, { color: colors.textSecondary }]}>Batal</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={saveNote}
+                      style={[styles.modalButton, styles.saveButton, { backgroundColor: colors.primary }]}
+                      disabled={savingNote}
+                    >
+                      {savingNote ? (
+                        <ActivityIndicator size="small" color="#ffffff" />
+                      ) : (
+                        <>
+                          <Save size={15} color="#ffffff" />
+                          <Text style={[styles.modalButtonText, { color: '#ffffff' }]}>Simpan</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                ) : selectedItem.type !== 'penilaian' ? (
+                  <TouchableOpacity
+                    onPress={() => {
+                      setNoteDraft(selectedItem.note ?? '');
+                      setEditingNote(true);
+                    }}
+                    style={[styles.editDetailButton, { backgroundColor: colors.primary }]}
+                  >
+                    <Pencil size={15} color="#ffffff" />
+                    <Text style={styles.editDetailButtonText}>Edit catatan</Text>
+                  </TouchableOpacity>
+                ) : null}
+              </>
+            )}
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -309,12 +529,14 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Typography.fontFamily.bold,
-    fontSize: 20,
+    fontSize: Typography.titleScreen.fontSize,
+    lineHeight: Typography.titleScreen.lineHeight,
     color: '#0f172a',
   },
   headerSubtitle: {
     fontFamily: Typography.fontFamily.medium,
-    fontSize: 12,
+    fontSize: Typography.caption.fontSize,
+    lineHeight: Typography.caption.lineHeight,
     color: '#64748b',
     marginTop: 2,
     marginBottom: 12,
@@ -482,5 +704,137 @@ const styles = StyleSheet.create({
     fontFamily: Typography.fontFamily.medium,
     fontSize: 11,
     color: '#059669',
+  },
+  cardActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 10,
+  },
+  cardAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  cardActionText: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 11,
+  },
+  modalOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  detailSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    borderWidth: 1,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 28,
+    maxHeight: '88%',
+  },
+  detailHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 18,
+  },
+  detailTitle: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 18,
+  },
+  detailSubtitle: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 12,
+    marginTop: 3,
+  },
+  closeButton: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 17,
+  },
+  detailRows: {
+    gap: 11,
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    gap: 12,
+  },
+  detailLabel: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 12,
+    flex: 1,
+  },
+  detailValue: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 12,
+    flex: 1.3,
+    textAlign: 'right',
+  },
+  noteLabel: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 13,
+    marginTop: 18,
+    marginBottom: 7,
+  },
+  detailNote: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+    borderRadius: 12,
+    padding: 12,
+    overflow: 'hidden',
+  },
+  noteInput: {
+    minHeight: 100,
+    borderWidth: 1,
+    borderRadius: 12,
+    padding: 12,
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 13,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 10,
+    marginTop: 16,
+  },
+  modalButton: {
+    minWidth: 88,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 7,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 14,
+  },
+  saveButton: {
+    borderWidth: 0,
+  },
+  modalButtonText: {
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 13,
+  },
+  editDetailButton: {
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    borderRadius: 12,
+    marginTop: 16,
+  },
+  editDetailButtonText: {
+    color: '#ffffff',
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 13,
   },
 });

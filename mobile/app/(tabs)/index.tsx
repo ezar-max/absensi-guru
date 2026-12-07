@@ -405,11 +405,21 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { padding: Spacing.lg, paddingBottom: 100 },
+  content: { paddingHorizontal: Spacing.xl, paddingTop: Spacing.lg, paddingBottom: 100 },
   headerTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 },
   dateEyebrow: { fontFamily: Typography.fontFamily.medium, fontSize: 10, letterSpacing: 0.3 },
-  greeting: { fontFamily: Typography.fontFamily.bold, fontSize: 21, marginTop: 6 },
-  subtitle: { fontFamily: Typography.fontFamily.regular, fontSize: 12, marginTop: 3 },
+  greeting: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: Typography.titleScreen.fontSize,
+    lineHeight: Typography.titleScreen.lineHeight,
+    marginTop: 6,
+  },
+  subtitle: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: Typography.caption.fontSize,
+    lineHeight: Typography.caption.lineHeight,
+    marginTop: 3,
+  },
   bellButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   unreadDot: { position: 'absolute', top: 8, right: 9, width: 9, height: 9, borderRadius: 5, backgroundColor: '#ef4444' },
   progressHero: {

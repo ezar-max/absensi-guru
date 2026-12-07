@@ -25,7 +25,13 @@ body.fi-body {
 
 /* Page Spacing */
 .fi-main {
-    padding-inline: 1.75rem !important;
+    min-width: 0 !important;
+    padding-inline: clamp(0.75rem, 3vw, 1.75rem) !important;
+}
+
+.fi-page,
+.fi-page > section {
+    min-width: 0 !important;
 }
 
 .fi-page > section {
@@ -46,8 +52,10 @@ body.fi-body {
 }
 
 .fi-sidebar-header {
-    height: 4rem !important;
+    height: auto !important;
+    min-height: 4rem !important;
     padding-inline: 1.25rem !important;
+    padding-block: 0.5rem !important;
     box-shadow: none !important;
     border-bottom: 1px solid var(--admin-border) !important;
 }
@@ -57,6 +65,53 @@ body.fi-body {
     font-weight: 800 !important;
     letter-spacing: -0.025em !important;
     color: var(--admin-ink) !important;
+}
+
+.school-brand-mark {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    align-items: center;
+    gap: 0.625rem;
+}
+
+.school-brand-mark__logo {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 2.25rem;
+    object-fit: contain;
+}
+
+.school-brand-mark__copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    line-height: 1.15;
+    text-align: left;
+}
+
+.school-brand-mark__name {
+    color: var(--admin-ink);
+    font-size: 0.875rem;
+    font-weight: 800;
+}
+
+.school-brand-mark__location {
+    margin-top: 0.125rem;
+    color: var(--admin-primary);
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+}
+
+.school-brand-mark__motto {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--admin-muted);
+    font-size: 0.5rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .fi-sidebar-nav {
@@ -174,6 +229,13 @@ body.fi-body {
     border: 1px solid var(--admin-border) !important;
     border-radius: 0.875rem !important;
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.04) !important;
+}
+
+.fi-section:not(.fi-aside) {
+    overflow: visible !important;
+}
+
+.fi-ta-ctn {
     overflow: hidden !important;
 }
 
@@ -197,12 +259,9 @@ body.fi-body {
     text-transform: uppercase !important;
 }
 
-.fi-ta-text,
-.fi-ta-icon,
-.fi-ta-select,
-.fi-ta-toggle {
-    padding-block: 0.75rem !important;
-    padding-inline: 1rem !important;
+.fi-ta-cell {
+    padding-block: 0.625rem !important;
+    padding-inline: 0.75rem !important;
 }
 
 .fi-ta-row {
@@ -1517,5 +1576,162 @@ body:has(.grid-modal-backdrop) {
         height: auto;
         min-height: calc(100vh - 360px);
         padding: 3rem 2rem;
+    }
+}
+
+.school-identity-card {
+    position: relative;
+    isolation: isolate;
+    display: flex;
+    min-height: 19rem;
+    overflow: hidden;
+    align-items: center;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 1.25rem;
+    background: #10284d;
+    box-shadow: 0 14px 36px rgb(15 23 42 / 0.14);
+}
+
+.school-identity-card__photo,
+.school-identity-card__overlay {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.school-identity-card__photo {
+    z-index: -2;
+    object-fit: cover;
+    object-position: center 45%;
+    opacity: 0.5;
+}
+
+.school-identity-card__overlay {
+    z-index: -1;
+    background: linear-gradient(105deg, rgb(8 24 50 / 0.97) 0%, rgb(10 40 77 / 0.88) 52%, rgb(13 55 95 / 0.4) 100%);
+}
+
+.school-identity-card__content {
+    width: 100%;
+    padding: 2rem 2.25rem;
+}
+
+.school-identity-card__brand {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.school-identity-card__logo {
+    width: 4.5rem;
+    height: 4.5rem;
+    flex: 0 0 4.5rem;
+    padding: 0.35rem;
+    border: 1px solid rgb(255 255 255 / 0.7);
+    border-radius: 1rem;
+    background: #ffffff;
+    object-fit: contain;
+    box-shadow: 0 6px 18px rgb(0 0 0 / 0.2);
+}
+
+.school-identity-card__eyebrow {
+    margin: 0 0 0.3rem;
+    color: #bfdbfe;
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.school-identity-card__title {
+    margin: 0;
+    color: #ffffff;
+    font-size: clamp(1.5rem, 3vw, 2rem);
+    font-weight: 800;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+}
+
+.school-identity-card__location {
+    margin: 0.35rem 0 0;
+    color: rgb(239 246 255 / 0.82);
+    font-size: 0.875rem;
+}
+
+.school-identity-card__motto {
+    margin: 1.4rem 0 1.25rem;
+    padding-left: 0.85rem;
+    border-left: 3px solid #38bdf8;
+    color: #ffffff;
+    font-size: 0.9375rem;
+    font-style: italic;
+    font-weight: 600;
+}
+
+.school-identity-card__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+}
+
+.school-identity-card__action {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid rgb(255 255 255 / 0.3);
+    border-radius: 0.75rem;
+    background: rgb(255 255 255 / 0.1);
+    color: #ffffff !important;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    text-decoration: none !important;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.school-identity-card__action:hover {
+    transform: translateY(-1px);
+    border-color: rgb(255 255 255 / 0.65);
+    background: rgb(255 255 255 / 0.2);
+}
+
+.school-identity-card__action:focus-visible {
+    outline: 3px solid #7dd3fc;
+    outline-offset: 3px;
+}
+
+.school-identity-card__action-icon {
+    width: 1rem;
+    height: 1rem;
+    flex: 0 0 auto;
+}
+
+.school-identity-card__arrow {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-left: 0.15rem;
+    opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+    .school-identity-card {
+        min-height: 0;
+    }
+
+    .school-identity-card__content {
+        padding: 1.4rem;
+    }
+
+    .school-identity-card__logo {
+        width: 3.75rem;
+        height: 3.75rem;
+        flex-basis: 3.75rem;
+    }
+
+    .school-identity-card__action {
+        flex: 1 1 10rem;
+        justify-content: space-between;
     }
 }

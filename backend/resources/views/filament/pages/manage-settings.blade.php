@@ -126,6 +126,43 @@
                     @error('edit_lock_min') <span class="text-xs text-rose-600 mt-1 block">{{ $message }}</span> @enderror
                 </div>
 
+                <div class="space-y-4 border-t border-slate-100 pt-5 dark:border-gray-700">
+                    <div>
+                        <h4 class="text-sm font-bold text-slate-900 dark:text-white">Identitas Penandatangan Rekap</h4>
+                        <p class="mt-1 text-xs text-slate-500 dark:text-gray-400">
+                            Nama dan NIP ini akan ditampilkan di pojok kanan bawah file Excel rekap.
+                        </p>
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="recap-signatory-name" class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-gray-300">
+                            Nama
+                        </label>
+                        <input
+                            id="recap-signatory-name"
+                            type="text"
+                            wire:model="recap_signatory_name"
+                            maxlength="255"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                        />
+                        @error('recap_signatory_name') <span class="mt-1 block text-xs text-rose-600">{{ $message }}</span> @enderror
+                    </div>
+
+                    <div class="space-y-2">
+                        <label for="recap-signatory-nip" class="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-gray-300">
+                            NIP
+                        </label>
+                        <input
+                            id="recap-signatory-nip"
+                            type="text"
+                            wire:model="recap_signatory_nip"
+                            maxlength="50"
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50/70 px-3.5 py-2.5 text-sm font-semibold text-slate-900 shadow-sm transition focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+                        />
+                        @error('recap_signatory_nip') <span class="mt-1 block text-xs text-rose-600">{{ $message }}</span> @enderror
+                    </div>
+                </div>
+
                 <div class="pt-4 border-t border-slate-100 dark:border-gray-700 flex flex-col sm:flex-row items-center gap-3">
                     <button
                         type="submit"

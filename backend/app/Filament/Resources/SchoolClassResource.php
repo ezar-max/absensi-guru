@@ -4,6 +4,7 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\SchoolClassResource\Pages;
 use App\Filament\Resources\SchoolClassResource\RelationManagers\SecretariesRelationManager;
+use App\Models\Major;
 use App\Models\SchoolClass;
 use Filament\Forms;
 use Filament\Forms\Form;
@@ -27,14 +28,31 @@ class SchoolClassResource extends Resource
             ->schema([
                 Forms\Components\TextInput::make('name')
                     ->label('Nama Kelas')
-                    ->placeholder('Misal: X IPA 1')
+                    ->placeholder('Misal: XI PPLG 1')
                     ->required()
                     ->maxLength(50),
-                Forms\Components\TextInput::make('major')
+                Forms\Components\Select::make('major')
                     ->label('Jurusan')
-                    ->placeholder('Misal: IPA, IPS, TKJ, RPL')
+                    ->options(fn (): array => Major::query()->orderBy('name')->pluck('name', 'name')->all())
+                    ->createOptionForm([
+                        Forms\Components\TextInput::make('name')
+                            ->label('Nama Jurusan')
+                            ->placeholder('Misal: PPLG')
+                            ->required()
+                            ->unique(table: Major::class, column: 'name')
+                            ->maxLength(50),
+                    ])
+                    ->createOptionModalHeading('Tambah jurusan baru')
+                    ->createOptionAction(fn (Forms\Components\Actions\Action $action) => $action
+                        ->label('Tambah jurusan baru'))
+                    ->createOptionUsing(fn (array $data): string => Major::create([
+                        'name' => trim($data['name']),
+                    ])->name)
+                    ->searchable()
+                    ->preload()
                     ->required()
-                    ->maxLength(50),
+                    ->placeholder('Pilih jurusan')
+                    ->helperText('Tambah dan kelola pilihan jurusan di menu Kelola Jurusan.'),
                 Forms\Components\TextInput::make('academic_year')
                     ->label('Tahun Ajaran')
                     ->placeholder('Misal: 2026/2027')

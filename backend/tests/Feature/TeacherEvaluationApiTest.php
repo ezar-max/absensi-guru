@@ -3,15 +3,20 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\AttendanceRecap;
+use App\Exports\TeacherRatingRecapExport;
+use App\Models\Attendance;
 use App\Models\Period;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
+use App\Models\Setting;
 use App\Models\Subject;
 use App\Models\Teacher;
 use App\Models\TeacherEvaluation;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Maatwebsite\Excel\Facades\Excel;
+use PhpOffice\PhpSpreadsheet\IOFactory;
 use Tests\TestCase;
 
 class TeacherEvaluationApiTest extends TestCase
@@ -231,6 +236,321 @@ class TeacherEvaluationApiTest extends TestCase
             ->assertJsonPath('data.0.rating_label', 'Baik');
     }
 
+    public function test_contiguous_periods_are_saved_as_one_teacher_evaluation_block(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 08:00:00', 'Asia/Jakarta'));
+        $secondPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '07:45:00',
+            'end_time' => '08:30:00',
+        ]);
+        $thirdPeriod = Period::create([
+            'label' => 'Jam ke-3',
+            'start_time' => '08:30:00',
+            'end_time' => '09:00:00',
+        ]);
+        foreach ([$secondPeriod, $thirdPeriod] as $period) {
+            Schedule::create([
+                'class_id' => $this->assignedClass->id,
+                'day_of_week' => 6,
+                'period_id' => $period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+            ]);
+        }
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.period', 'Jam ke-1 – Jam ke-3')
+            ->assertJsonPath('data.0.start', '07:00')
+            ->assertJsonPath('data.0.end', '09:00')
+            ->assertJsonPath('data.0.period_ids', [
+                $this->period->id,
+                $secondPeriod->id,
+                $thirdPeriod->id,
+            ]);
+
+        $payload = [
+            'class_id' => $this->assignedClass->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'rating' => 'baik',
+            'teacher_present' => true,
+        ];
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', $payload + ['period_id' => $secondPeriod->id])
+            ->assertOk()
+            ->assertJsonPath('data.period_id', $this->period->id)
+            ->assertJsonPath('data.period_end_id', $thirdPeriod->id);
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', $payload + ['period_id' => $thirdPeriod->id])
+            ->assertOk()
+            ->assertJsonPath('data.period_id', $this->period->id);
+
+        $this->assertDatabaseCount('teacher_evaluations', 1);
+        $this->assertDatabaseHas('teacher_evaluations', [
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'period_end_id' => $thirdPeriod->id,
+        ]);
+    }
+
+    public function test_secretary_can_choose_a_custom_end_period_for_one_evaluation(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 08:45:00', 'Asia/Jakarta'));
+        $secondPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '07:45:00',
+            'end_time' => '08:30:00',
+        ]);
+        $thirdPeriod = Period::create([
+            'label' => 'Jam ke-3',
+            'start_time' => '08:30:00',
+            'end_time' => '09:00:00',
+        ]);
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $secondPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $thirdPeriod->id,
+            'subject_id' => $this->physics->id,
+            'teacher_id' => $this->physicsTeacher->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $secondPeriod->id,
+                'period_end_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('period_end_id');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $secondPeriod->id,
+                'period_end_id' => $thirdPeriod->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+                'note' => 'Mengajar sampai jam ke-3.',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.period_id', $secondPeriod->id)
+            ->assertJsonPath('data.period_end_id', $thirdPeriod->id);
+
+        $this->assertDatabaseCount('teacher_evaluations', 1);
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.period', 'Jam ke-2 – Jam ke-3')
+            ->assertJsonPath('data.0.period_ids', [$secondPeriod->id, $thirdPeriod->id]);
+    }
+
+    public function test_absence_in_a_custom_period_range_prevents_a_duplicate_rating(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 08:45:00', 'Asia/Jakarta'));
+        $secondPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '07:45:00',
+            'end_time' => '08:30:00',
+        ]);
+        $thirdPeriod = Period::create([
+            'label' => 'Jam ke-3',
+            'start_time' => '08:30:00',
+            'end_time' => '09:00:00',
+        ]);
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $secondPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        $thirdSchedule = Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $thirdPeriod->id,
+            'subject_id' => $this->physics->id,
+            'teacher_id' => $this->physicsTeacher->id,
+        ]);
+        Attendance::create([
+            'schedule_id' => $thirdSchedule->id,
+            'date' => '2026-11-21',
+            'status' => 'sakit',
+            'note' => 'Guru sakit.',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $secondPeriod->id,
+                'period_end_id' => $thirdPeriod->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message');
+    }
+
+    public function test_absence_in_any_period_locks_the_entire_teacher_evaluation_block(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 08:00:00', 'Asia/Jakarta'));
+        $secondPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '07:45:00',
+            'end_time' => '08:30:00',
+        ]);
+        $thirdPeriod = Period::create([
+            'label' => 'Jam ke-3',
+            'start_time' => '08:30:00',
+            'end_time' => '09:00:00',
+        ]);
+        $secondSchedule = Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $secondPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $thirdPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        Attendance::create([
+            'schedule_id' => $secondSchedule->id,
+            'date' => '2026-11-21',
+            'status' => 'sakit',
+            'note' => 'Guru sakit.',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.attendance_locked', true)
+            ->assertJsonPath('data.0.period_ids', [
+                $this->period->id,
+                $secondPeriod->id,
+                $thirdPeriod->id,
+            ])
+            ->assertJsonPath('data.0.note', 'Guru sakit.');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $thirdPeriod->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message');
+
+        $this->assertDatabaseCount('teacher_evaluations', 0);
+    }
+
+    public function test_absence_in_a_later_period_replaces_the_whole_block_in_recap_and_export(): void
+    {
+        $secondPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '07:45:00',
+            'end_time' => '08:30:00',
+        ]);
+        $secondSchedule = Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $secondPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        TeacherEvaluation::create([
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'period_end_id' => $secondPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'date' => '2026-11-21',
+            'rating' => 'baik',
+            'teacher_present' => true,
+            'recorded_by' => $this->secretary->id,
+        ]);
+        Attendance::create([
+            'schedule_id' => $secondSchedule->id,
+            'date' => '2026-11-21',
+            'status' => 'sakit',
+            'note' => 'Guru sakit.',
+            'recorded_by' => $this->secretary->id,
+        ]);
+
+        $page = new AttendanceRecap();
+        $page->month = 11;
+        $page->year = 2026;
+        $data = $page->getViewData();
+        $this->assertCount(1, $data['rows']);
+        $this->assertSame('attendance', $data['rows']->first()['record_type']);
+
+        $export = (new TeacherRatingRecapExport(11, 2026))->collection();
+        $this->assertCount(1, $export);
+        $this->assertSame('Jam ke-2', $export->first()['period']);
+    }
+
+    public function test_recap_export_includes_current_gunungputri_date_and_configured_signatory(): void
+    {
+        Setting::set('recap_signatory_name', 'Nama Penguji');
+        Setting::set('recap_signatory_nip', '1987654321');
+
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'teacher-recap-' . uniqid('', true) . '.xlsx';
+
+        try {
+            file_put_contents(
+                $path,
+                Excel::raw(new TeacherRatingRecapExport(11, 2026), \Maatwebsite\Excel\Excel::XLSX)
+            );
+            $sheet = IOFactory::load($path)->getActiveSheet();
+
+            $this->assertSame(
+                'Gunungputri, ' . now()->locale('id')->translatedFormat('d F Y'),
+                $sheet->getCell('I4')->getValue()
+            );
+            $this->assertSame('Kurikulum', $sheet->getCell('I5')->getValue());
+            $this->assertSame('Nama Penguji', $sheet->getCell('I9')->getValue());
+            $this->assertSame('NIP. 1987654321', $sheet->getCell('I10')->getValue());
+            $this->assertContains('I6:K8', $sheet->getMergeCells());
+        } finally {
+            if (file_exists($path)) {
+                unlink($path);
+            }
+        }
+    }
+
     public function test_manual_rating_is_returned_even_without_a_schedule_record(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-21 07:30:00', 'Asia/Jakarta'));
@@ -421,5 +741,189 @@ class TeacherEvaluationApiTest extends TestCase
 
         $page->showDetails($absentRow['id']);
         $this->assertSame('Guru tidak hadir.', $page->getViewData()['selectedEvaluation']->note);
+    }
+
+    public function test_admin_absence_is_locked_and_prefilled_for_the_secretary(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 07:30:00'));
+        $admin = User::create([
+            'name' => 'Admin',
+            'email' => 'admin@test.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+        Attendance::create([
+            'schedule_id' => null,
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->physics->id,
+            'teacher_id' => $this->physicsTeacher->id,
+            'date' => '2026-11-21',
+            'status' => 'sakit',
+            'note' => 'Surat keterangan sakit',
+            'recorded_by' => $admin->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.attendance_locked', true)
+            ->assertJsonPath('data.0.attendance_status', 'sakit')
+            ->assertJsonPath('data.0.attendance_status_label', 'Sakit')
+            ->assertJsonPath('data.0.teacher_present', false)
+            ->assertJsonPath('data.0.subject_id', $this->physics->id)
+            ->assertJsonPath('data.0.teacher_id', $this->physicsTeacher->id)
+            ->assertJsonPath('data.0.subject', 'Fisika')
+            ->assertJsonPath('data.0.teacher', 'Guru Fisika')
+            ->assertJsonPath('data.0.rating', null)
+            ->assertJsonPath('data.0.can_rate', false)
+            ->assertJsonPath('data.0.note', 'Surat keterangan sakit');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message');
+
+        $this->assertDatabaseCount('teacher_evaluations', 0);
+    }
+
+    public function test_secretary_reported_absence_is_locked_and_prefilled_for_teacher_selection(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 07:30:00'));
+        Attendance::create([
+            'schedule_id' => $this->schedule->id,
+            'date' => '2026-11-21',
+            'status' => 'kosong',
+            'note' => 'Guru piket mencatat guru tidak masuk.',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonPath('data.0.attendance_locked', true)
+            ->assertJsonPath('data.0.attendance_status', 'kosong')
+            ->assertJsonPath('data.0.attendance_status_label', 'Tidak Hadir')
+            ->assertJsonPath('data.0.teacher_present', false)
+            ->assertJsonPath('data.0.subject_id', $this->math->id)
+            ->assertJsonPath('data.0.teacher_id', $this->mathTeacher->id)
+            ->assertJsonPath('data.0.note', 'Guru piket mencatat guru tidak masuk.');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message');
+
+        $this->assertDatabaseCount('teacher_evaluations', 0);
+    }
+
+    public function test_manual_admin_absence_without_a_schedule_is_returned_to_the_secretary(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-21 07:30:00'));
+        $admin = User::create([
+            'name' => 'Admin Manual',
+            'email' => 'admin_manual@test.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+        $class = SchoolClass::create([
+            'name' => 'X-3',
+            'academic_year' => '2026/2027',
+        ]);
+        $class->secretaries()->attach($this->secretary->id);
+        Attendance::create([
+            'schedule_id' => null,
+            'class_id' => $class->id,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'date' => '2026-11-21',
+            'status' => 'izin',
+            'recorded_by' => $admin->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $manualEntry = collect($response->json('data'))->firstWhere('class', 'X-3');
+
+        $this->assertNotNull($manualEntry);
+        $this->assertNull($manualEntry['schedule_id']);
+        $this->assertSame('Izin', $manualEntry['attendance_status_label']);
+        $this->assertTrue($manualEntry['attendance_locked']);
+    }
+
+    public function test_admin_absence_is_in_recap_and_replaces_a_duplicate_secretary_evaluation(): void
+    {
+        $admin = User::create([
+            'name' => 'Admin Rekap',
+            'email' => 'admin_rekap@test.com',
+            'password' => bcrypt('password'),
+            'role' => 'admin',
+            'is_active' => true,
+        ]);
+        $attendance = Attendance::create([
+            'schedule_id' => null,
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'date' => '2026-11-21',
+            'status' => 'dinas',
+            'note' => 'Mengikuti kegiatan dinas luar',
+            'recorded_by' => $admin->id,
+        ]);
+        TeacherEvaluation::create([
+            'class_id' => $this->assignedClass->id,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+            'date' => '2026-11-21',
+            'rating' => 'baik',
+            'teacher_present' => true,
+            'recorded_by' => $this->secretary->id,
+        ]);
+
+        $page = new AttendanceRecap();
+        $page->month = 11;
+        $page->year = 2026;
+        $data = $page->getViewData();
+        $row = $data['rows']->first();
+
+        $this->assertCount(1, $data['rows']);
+        $this->assertSame('attendance', $row['record_type']);
+        $this->assertSame('Dinas Luar', $row['attendance_status_label']);
+        $this->assertSame('Guru tidak masuk', $row['teacher_presence']);
+        $this->assertSame(1, $data['totalSubmissions']);
+        $this->assertSame(1, $data['teacherAbsentCount']);
+        $this->assertSame(0, $data['teacherPresentCount']);
+        $this->assertSame(1, $data['teacherSummaries'][0]['total']);
+
+        $page->showDetails($attendance->id, 'attendance');
+        $this->assertSame($attendance->id, $page->getViewData()['selectedAttendance']->id);
+
+        $export = (new TeacherRatingRecapExport(11, 2026))->collection();
+        $this->assertCount(1, $export);
+        $this->assertSame('Guru tidak masuk (Dinas Luar)', $export->first()['teacher_presence']);
     }
 }

@@ -456,6 +456,7 @@ const styles = StyleSheet.create({
   welcomeTitle: {
     fontFamily: Typography.fontFamily.bold,
     fontSize: 24,
+    lineHeight: 32,
     color: '#0f172a',
     marginTop: 18,
     textAlign: 'center',
@@ -463,6 +464,7 @@ const styles = StyleSheet.create({
   welcomeSubtitle: {
     fontFamily: Typography.fontFamily.medium,
     fontSize: 13,
+    lineHeight: 18,
     color: '#64748b',
     marginTop: 5,
     textAlign: 'center',

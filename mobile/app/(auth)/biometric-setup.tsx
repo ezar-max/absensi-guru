@@ -14,6 +14,7 @@ import { Fingerprint, ScanFace, ShieldCheck } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
+import { Typography } from '../../src/constants/theme';
 import {
   authenticateWithBiometrics,
   getBiometricAvailability,
@@ -189,8 +190,19 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  title: { color: '#0f172a', fontSize: 25, fontWeight: '700' },
-  subtitle: { color: '#64748b', fontSize: 15, lineHeight: 23, marginTop: 10 },
+  title: {
+    color: '#0f172a',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 24,
+    lineHeight: 32,
+  },
+  subtitle: {
+    color: '#64748b',
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 10,
+  },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -200,10 +212,26 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     marginTop: 24,
   },
-  noticeText: { flex: 1, color: '#475569', fontSize: 13, lineHeight: 19 },
+  noticeText: {
+    flex: 1,
+    color: '#475569',
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   checkButton: { alignItems: 'center', paddingVertical: 12, marginTop: 8 },
-  checkText: { color: '#0056b3', fontSize: 14, fontWeight: '600' },
-  error: { color: '#dc2626', fontSize: 14, lineHeight: 20, marginTop: 18 },
+  checkText: {
+    color: '#0056b3',
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 14,
+  },
+  error: {
+    color: '#dc2626',
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 14,
+    lineHeight: 20,
+    marginTop: 18,
+  },
   loading: { marginTop: 30 },
   button: {
     minHeight: 54,
@@ -219,7 +247,15 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   buttonDisabled: { opacity: 0.65 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  buttonText: {
+    color: '#fff',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 16,
+  },
   skipButton: { alignItems: 'center', paddingVertical: 18, marginTop: 6 },
-  skipText: { color: '#475569', fontSize: 15, fontWeight: '600' },
+  skipText: {
+    color: '#475569',
+    fontFamily: Typography.fontFamily.semiBold,
+    fontSize: 15,
+  },
 });

@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Exports\TeacherRatingRecapExport;
+use App\Models\Attendance;
 use App\Models\TeacherEvaluation;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
@@ -23,6 +24,7 @@ class AttendanceRecap extends Page
     public int $year;
     public string $search = '';
     public ?int $selectedEvaluationId = null;
+    public ?int $selectedAttendanceId = null;
 
     public function mount(): void
     {
@@ -70,29 +72,54 @@ class AttendanceRecap extends Page
         );
     }
 
-    public function showDetails(int $evaluationId): void
+    public function showDetails(int $recordId, string $recordType = 'evaluation'): void
     {
+        [$startDate, $endDate] = $this->dateRange();
+
+        if ($recordType === 'attendance') {
+            abort_unless(
+                Attendance::query()
+                    ->reportedAbsences()
+                    ->whereKey($recordId)
+                    ->whereBetween('date', [$startDate, $endDate])
+                    ->exists(),
+                404
+            );
+
+            $this->selectedAttendanceId = $recordId;
+            $this->selectedEvaluationId = null;
+
+            return;
+        }
+
         abort_unless(
             TeacherEvaluation::query()
-                ->whereKey($evaluationId)
-                ->whereBetween('date', $this->dateRange())
+                ->whereKey($recordId)
+                ->whereBetween('date', [$startDate, $endDate])
                 ->exists(),
             404
         );
 
-        $this->selectedEvaluationId = $evaluationId;
+        $this->selectedEvaluationId = $recordId;
+        $this->selectedAttendanceId = null;
     }
 
     public function closeDetails(): void
     {
         $this->selectedEvaluationId = null;
+        $this->selectedAttendanceId = null;
     }
 
     public function getViewData(): array
     {
         [$startDate, $endDate] = $this->dateRange();
-        $evaluations = TeacherEvaluation::query()
+        $reportedAbsences = Attendance::query()
+            ->reportedAbsences()
             ->with([
+                'schedule.schoolClass:id,name,major',
+                'schedule.period:id,label,start_time,end_time',
+                'schedule.subject:id,name',
+                'schedule.teacher:id,name,nip',
                 'schoolClass:id,name,major',
                 'period:id,label,start_time,end_time',
                 'subject:id,name',
@@ -100,15 +127,39 @@ class AttendanceRecap extends Page
                 'recordedBy:id,name',
             ])
             ->whereBetween('date', [$startDate, $endDate])
+            ->get();
+        $evaluations = TeacherEvaluation::query()
+            ->with([
+                'schoolClass:id,name,major',
+                'period:id,label,start_time,end_time',
+                'periodEnd:id,label,start_time,end_time',
+                'subject:id,name',
+                'teacher:id,name,nip',
+                'recordedBy:id,name',
+            ])
+            ->whereBetween('date', [$startDate, $endDate])
             ->orderByDesc('date')
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->reject(fn (TeacherEvaluation $evaluation): bool => $reportedAbsences->contains(
+                fn (Attendance $attendance): bool => $evaluation->isCoveredByReportedAbsence($attendance)
+            ))
+            ->values();
 
         $ratingLabels = collect(TeacherEvaluation::RATINGS)->pluck('label', 'value');
-        $teacherSummaries = $evaluations
-            ->groupBy('teacher_id')
-            ->map(function ($teacherEvaluations) use ($ratingLabels) {
-                $teacher = $teacherEvaluations->first()->teacher;
+        $teacherIds = $evaluations->pluck('teacher_id')
+            ->merge($reportedAbsences->map(fn (Attendance $attendance) => $attendance->schedule?->teacher_id ?? $attendance->teacher_id))
+            ->unique()
+            ->values();
+        $teacherSummaries = $teacherIds
+            ->map(function (int $teacherId) use ($evaluations, $reportedAbsences, $ratingLabels) {
+                $teacherEvaluations = $evaluations->where('teacher_id', $teacherId);
+                $teacherAttendances = $reportedAbsences->filter(
+                    fn (Attendance $attendance): bool => (int) ($attendance->schedule?->teacher_id ?? $attendance->teacher_id) === $teacherId
+                );
+                $teacher = $teacherEvaluations->first()?->teacher
+                    ?? $teacherAttendances->first()?->schedule?->teacher
+                    ?? $teacherAttendances->first()?->teacher;
                 $ratingCounts = $ratingLabels
                     ->keys()
                     ->mapWithKeys(fn (string $rating) => [
@@ -117,7 +168,7 @@ class AttendanceRecap extends Page
 
                 return [
                     'teacher' => $teacher?->name ?? '-',
-                    'total' => $teacherEvaluations->count(),
+                    'total' => $teacherEvaluations->count() + $teacherAttendances->count(),
                     'rating_counts' => $ratingCounts,
                     'kurang_count' => $ratingCounts['kurang'] ?? 0,
                 ];
@@ -129,24 +180,50 @@ class AttendanceRecap extends Page
             ->filter(fn (array $summary) => $summary['kurang_count'] > 0)
             ->values();
 
-        $rows = $evaluations->map(fn (TeacherEvaluation $evaluation) => [
+        $evaluationRows = $evaluations->map(fn (TeacherEvaluation $evaluation) => [
             'id' => $evaluation->id,
+            'record_type' => 'evaluation',
             'date' => $evaluation->date->toDateString(),
             'class' => $evaluation->schoolClass?->name ?? '-',
             'major' => $evaluation->schoolClass?->major ?? '-',
-            'period' => $evaluation->period?->label ?? '-',
+            'period' => $evaluation->periodRangeLabel() ?: '-',
             'subject' => $evaluation->subject?->name ?? '-',
             'teacher' => $evaluation->teacher?->name ?? '-',
             'teacher_presence' => $evaluation->teacher_present === null
                 ? 'Belum dicatat'
                 : ($evaluation->teacher_present ? 'Guru masuk' : 'Guru tidak masuk'),
             'teacher_present' => $evaluation->teacher_present,
+            'attendance_status_label' => null,
             'rating' => $evaluation->rating === null
                 ? 'Tidak dinilai'
                 : ($ratingLabels[$evaluation->rating] ?? $evaluation->rating),
             'note' => $evaluation->note,
             'recorded_by' => $evaluation->recordedBy?->name ?? '-',
         ]);
+        $attendanceRows = $reportedAbsences->map(function (Attendance $attendance): array {
+            $schoolClass = $attendance->schedule?->schoolClass ?? $attendance->schoolClass;
+
+            return [
+                'id' => $attendance->id,
+                'record_type' => 'attendance',
+                'date' => $attendance->date->toDateString(),
+                'class' => $schoolClass?->name ?? '-',
+                'major' => $schoolClass?->major ?? '-',
+                'period' => ($attendance->schedule?->period ?? $attendance->period)?->label ?? '-',
+                'subject' => ($attendance->schedule?->subject ?? $attendance->subject)?->name ?? '-',
+                'teacher' => ($attendance->schedule?->teacher ?? $attendance->teacher)?->name ?? '-',
+                'teacher_presence' => 'Guru tidak masuk',
+                'teacher_present' => false,
+                'attendance_status_label' => $attendance->status_label,
+                'rating' => 'Tidak dinilai',
+                'note' => $attendance->note,
+                'recorded_by' => $attendance->recordedBy?->name ?? '-',
+            ];
+        });
+        $rows = $evaluationRows
+            ->concat($attendanceRows)
+            ->sortByDesc(fn (array $row): string => $row['date'] . '-' . sprintf('%010d', $row['id']))
+            ->values();
 
         if (trim($this->search) !== '') {
             $query = mb_strtolower(trim($this->search));
@@ -155,6 +232,7 @@ class AttendanceRecap extends Page
                 || str_contains(mb_strtolower($row['class']), $query)
                 || str_contains(mb_strtolower($row['subject']), $query)
                 || str_contains(mb_strtolower($row['recorded_by']), $query)
+                || str_contains(mb_strtolower($row['attendance_status_label'] ?? ''), $query)
                 || str_contains(mb_strtolower($row['note'] ?? ''), $query)
             )->values();
         }
@@ -164,11 +242,30 @@ class AttendanceRecap extends Page
                 ->with([
                     'schoolClass:id,name,major',
                     'period:id,label,start_time,end_time',
+                    'periodEnd:id,label,start_time,end_time',
                     'subject:id,name',
                     'teacher:id,name,nip',
                     'recordedBy:id,name',
                 ])
                 ->whereKey($this->selectedEvaluationId)
+                ->whereBetween('date', [$startDate, $endDate])
+                ->first()
+            : null;
+        $selectedAttendance = $this->selectedAttendanceId
+            ? Attendance::query()
+                ->reportedAbsences()
+                ->with([
+                    'schedule.schoolClass:id,name,major',
+                    'schedule.period:id,label,start_time,end_time',
+                    'schedule.subject:id,name',
+                    'schedule.teacher:id,name,nip',
+                    'schoolClass:id,name,major',
+                    'period:id,label,start_time,end_time',
+                    'subject:id,name',
+                    'teacher:id,name,nip',
+                    'recordedBy:id,name',
+                ])
+                ->whereKey($this->selectedAttendanceId)
                 ->whereBetween('date', [$startDate, $endDate])
                 ->first()
             : null;
@@ -181,10 +278,11 @@ class AttendanceRecap extends Page
             'teacherSummaries' => $teacherSummaries,
             'attentionTeachers' => $attentionTeachers,
             'selectedEvaluation' => $selectedEvaluation,
-            'totalSubmissions' => $evaluations->count(),
+            'totalSubmissions' => $evaluations->count() + $reportedAbsences->count(),
             'totalLowRatings' => $teacherSummaries->sum('kurang_count'),
             'teacherPresentCount' => $evaluations->filter(fn (TeacherEvaluation $evaluation) => $evaluation->teacher_present === true)->count(),
-            'teacherAbsentCount' => $evaluations->filter(fn (TeacherEvaluation $evaluation) => $evaluation->teacher_present === false)->count(),
+            'teacherAbsentCount' => $evaluations->filter(fn (TeacherEvaluation $evaluation) => $evaluation->teacher_present === false)->count() + $reportedAbsences->count(),
+            'selectedAttendance' => $selectedAttendance,
             'periodLabel' => $carbonStart->translatedFormat('d F Y') . ' – ' . $carbonEnd->translatedFormat('d F Y'),
             'monthName' => $carbonStart->translatedFormat('F Y'),
         ];
@@ -195,5 +293,10 @@ class AttendanceRecap extends Page
         $start = Carbon::create($this->year, $this->month, 1)->startOfMonth();
 
         return [$start->toDateString(), $start->copy()->endOfMonth()->toDateString()];
+    }
+
+    private function slotKey(string $date, ?int $classId, ?int $periodId): string
+    {
+        return "{$date}:".($classId ?? 0).':'.($periodId ?? 0);
     }
 }

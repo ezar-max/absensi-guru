@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Attendance;
 use App\Models\Period;
 use App\Models\Schedule;
 use App\Models\SchoolClass;
@@ -18,9 +19,13 @@ class ApiTest extends TestCase
     use RefreshDatabase;
 
     protected User $secretary;
+
     protected User $inactiveSecretary;
+
     protected User $admin;
+
     protected SchoolClass $class;
+
     protected Schedule $schedule;
 
     protected function setUp(): void
@@ -114,12 +119,12 @@ class ApiTest extends TestCase
         ])->assertStatus(200)
             ->assertJsonPath('user.must_change_password', true);
 
-        $this->withHeader('Authorization', 'Bearer ' . $token)
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/attendance/today')
             ->assertStatus(403)
             ->assertJsonPath('must_change_password', true);
 
-        $this->withHeader('Authorization', 'Bearer ' . $token)
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/change-password', [
                 'new_password' => 'password-baru',
                 'new_password_confirmation' => 'password-baru',
@@ -133,7 +138,7 @@ class ApiTest extends TestCase
         ]);
         $this->assertTrue(password_verify('password-baru', $this->secretary->fresh()->password));
 
-        $this->withHeader('Authorization', 'Bearer ' . $token)
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/attendance/today')
             ->assertStatus(200);
     }
@@ -188,7 +193,7 @@ class ApiTest extends TestCase
     {
         $token = $this->secretary->createToken('test')->plainTextToken;
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/logout');
 
         $response->assertStatus(200)
@@ -205,7 +210,7 @@ class ApiTest extends TestCase
 
         $token = $this->secretary->createToken('test')->plainTextToken;
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/attendance/today');
 
         $response->assertStatus(200)
@@ -222,14 +227,13 @@ class ApiTest extends TestCase
                         'subject',
                         'teacher',
                         'attendance',
-                    ]
-                ]
+                    ],
+                ],
             ]);
 
         $this->assertCount(1, $response->json('data'));
         $this->assertEquals($this->schedule->id, $response->json('data.0.schedule_id'));
     }
-
 
     public function test_store_attendance_via_api(): void
     {
@@ -237,7 +241,7 @@ class ApiTest extends TestCase
 
         $token = $this->secretary->createToken('test')->plainTextToken;
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/attendance', [
                 'schedule_id' => $this->schedule->id,
                 'action' => 'datang',
@@ -256,13 +260,13 @@ class ApiTest extends TestCase
         $token = $this->secretary->createToken('test')->plainTextToken;
 
         // Catat absensi dulu
-        $this->withHeader('Authorization', 'Bearer ' . $token)
+        $this->withHeader('Authorization', 'Bearer '.$token)
             ->postJson('/api/attendance', [
                 'schedule_id' => $this->schedule->id,
                 'action' => 'datang',
             ]);
 
-        $response = $this->withHeader('Authorization', 'Bearer ' . $token)
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/attendance/history');
 
         $response->assertStatus(200)
@@ -276,7 +280,7 @@ class ApiTest extends TestCase
                         'class',
                         'subject',
                         'teacher',
-                    ]
+                    ],
                 ],
                 'per_page',
                 'total',
@@ -284,5 +288,98 @@ class ApiTest extends TestCase
 
         $this->assertEquals(1, $response->json('total'));
     }
-}
 
+    public function test_history_includes_manual_attendance_without_schedule(): void
+    {
+        Attendance::create([
+            'schedule_id' => null,
+            'class_id' => $this->class->id,
+            'period_id' => $this->schedule->period_id,
+            'subject_id' => $this->schedule->subject_id,
+            'teacher_id' => $this->schedule->teacher_id,
+            'date' => '2026-11-20',
+            'status' => 'izin',
+            'note' => 'Guru izin',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/attendance/history')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.class', 'X-1')
+            ->assertJsonPath('data.0.subject', 'Matematika')
+            ->assertJsonPath('data.0.teacher', 'Pak Guru')
+            ->assertJsonPath('data.0.period', 'Jam ke-1');
+    }
+
+    public function test_history_note_can_be_updated_by_a_secretary_assigned_to_the_class(): void
+    {
+        $attendance = Attendance::create([
+            'schedule_id' => $this->schedule->id,
+            'date' => '2026-11-20',
+            'status' => 'terlambat',
+            'arrived_at' => '07:25:00',
+            'late_minutes' => 25,
+            'note' => 'Catatan lama',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->patchJson("/api/attendance/{$attendance->id}", ['note' => 'Catatan diperbarui'])
+            ->assertOk()
+            ->assertJsonPath('data.note', 'Catatan diperbarui')
+            ->assertJsonPath('data.updated_by', 'Sekretaris Aktif');
+
+        $this->assertDatabaseHas('attendances', [
+            'id' => $attendance->id,
+            'note' => 'Catatan diperbarui',
+            'updated_by' => $this->secretary->id,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'table_name' => 'attendances',
+            'record_id' => (string) $attendance->id,
+            'action' => 'update',
+        ]);
+    }
+
+    public function test_history_note_cannot_be_updated_by_secretary_without_class_access(): void
+    {
+        $otherClass = SchoolClass::create(['name' => 'X-2', 'academic_year' => '2026/2027']);
+        $otherSubject = Subject::create(['name' => 'Fisika']);
+        $otherTeacher = Teacher::create(['name' => 'Bu Guru', 'nip' => '456', 'is_active' => true]);
+        $otherPeriod = Period::create([
+            'label' => 'Jam ke-2',
+            'start_time' => '08:30:00',
+            'end_time' => '10:00:00',
+        ]);
+        $otherSchedule = Schedule::create([
+            'class_id' => $otherClass->id,
+            'day_of_week' => 5,
+            'period_id' => $otherPeriod->id,
+            'subject_id' => $otherSubject->id,
+            'teacher_id' => $otherTeacher->id,
+        ]);
+        $attendance = Attendance::create([
+            'schedule_id' => $otherSchedule->id,
+            'date' => '2026-11-20',
+            'status' => 'hadir',
+            'arrived_at' => '07:05:00',
+            'late_minutes' => 0,
+            'note' => 'Jangan ubah',
+            'recorded_by' => $this->secretary->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->patchJson("/api/attendance/{$attendance->id}", ['note' => 'Tidak berhak'])
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('attendances', [
+            'id' => $attendance->id,
+            'note' => 'Jangan ubah',
+        ]);
+    }
+}

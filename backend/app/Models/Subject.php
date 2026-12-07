@@ -13,6 +13,7 @@ class Subject extends Model
 
     protected $fillable = [
         'name',
+        'category',
     ];
 
     public function schedules(): HasMany

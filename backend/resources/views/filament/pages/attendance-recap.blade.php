@@ -22,14 +22,15 @@
             </div>
 
             <div class="flex flex-wrap gap-2">
-                <button
+                <x-filament::button
                     type="button"
+                    color="success"
+                    size="sm"
+                    icon="heroicon-m-document-arrow-down"
                     wire:click="exportExcel"
-                    class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-emerald-500"
                 >
-                    <x-heroicon-m-document-arrow-down class="h-4 w-4" />
                     Ekspor Excel
-                </button>
+                </x-filament::button>
                 <button
                     type="button"
                     wire:click="exportPdf"
@@ -192,6 +193,11 @@
                                 ])>
                                     {{ $row['teacher_presence'] }}
                                 </span>
+                                @if($row['attendance_status_label'])
+                                    <div class="mt-1 text-xs font-semibold text-slate-500 dark:text-gray-400">
+                                        {{ $row['attendance_status_label'] }}
+                                    </div>
+                                @endif
                             </td>
                             <td class="text-center">
                                 <span class="inline-flex rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">
@@ -202,7 +208,7 @@
                             <td class="text-center">
                                 <button
                                     type="button"
-                                    wire:click="showDetails({{ $row['id'] }})"
+                                    wire:click="showDetails({{ $row['id'] }}, '{{ $row['record_type'] }}')"
                                     class="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900"
                                 >
                                     <x-heroicon-m-eye class="h-4 w-4" />
@@ -226,7 +232,15 @@
         </div>
     </div>
 
-    @if($selectedEvaluation)
+    @if($selectedEvaluation || $selectedAttendance)
+        @php
+            $selectedRecord = $selectedAttendance ?? $selectedEvaluation;
+            $selectedClass = $selectedAttendance?->schedule?->schoolClass ?? $selectedAttendance?->schoolClass ?? $selectedEvaluation?->schoolClass;
+            $selectedPeriod = $selectedAttendance?->schedule?->period ?? $selectedAttendance?->period ?? $selectedEvaluation?->period;
+            $selectedPeriodEnd = $selectedEvaluation?->periodEnd ?? $selectedPeriod;
+            $selectedSubject = $selectedAttendance?->schedule?->subject ?? $selectedAttendance?->subject ?? $selectedEvaluation?->subject;
+            $selectedTeacher = $selectedAttendance?->schedule?->teacher ?? $selectedAttendance?->teacher ?? $selectedEvaluation?->teacher;
+        @endphp
         <div
             class="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/60 p-4"
             wire:click.self="closeDetails"
@@ -240,9 +254,11 @@
             >
                 <div class="flex items-start justify-between gap-4">
                     <div>
-                        <h2 id="evaluation-detail-title" class="text-lg font-bold text-slate-900 dark:text-white">Detail laporan guru</h2>
+                        <h2 id="evaluation-detail-title" class="text-lg font-bold text-slate-900 dark:text-white">
+                            {{ $selectedAttendance ? 'Detail absensi admin' : 'Detail laporan guru' }}
+                        </h2>
                         <p class="mt-1 text-sm text-slate-500 dark:text-gray-400">
-                            {{ $selectedEvaluation->date->translatedFormat('d F Y') }}
+                            {{ $selectedRecord->date->translatedFormat('d F Y') }}
                         </p>
                     </div>
                     <button
@@ -258,14 +274,16 @@
                 <dl class="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Guru</dt>
-                        <dd class="mt-1 font-bold text-slate-900 dark:text-white">{{ $selectedEvaluation->teacher?->name ?? '-' }}</dd>
+                        <dd class="mt-1 font-bold text-slate-900 dark:text-white">{{ $selectedTeacher?->name ?? '-' }}</dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Kehadiran</dt>
                         <dd class="mt-1 font-bold text-slate-900 dark:text-white">
-                            @if($selectedEvaluation->teacher_present === null)
+                            @if($selectedAttendance)
+                                Guru tidak masuk — {{ $selectedAttendance->status_label }}
+                            @elseif($selectedEvaluation->teacher_present === null)
                                 Belum dicatat
-                            @elseif($selectedEvaluation->teacher_present)
+                            @elseif($selectedEvaluation?->teacher_present)
                                 Guru masuk
                             @else
                                 Guru tidak masuk
@@ -275,31 +293,37 @@
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Kelas / Jurusan</dt>
                         <dd class="mt-1 font-bold text-slate-900 dark:text-white">
-                            {{ $selectedEvaluation->schoolClass?->name ?? '-' }} / {{ $selectedEvaluation->schoolClass?->major ?: 'Umum' }}
+                            {{ $selectedClass?->name ?? '-' }} / {{ $selectedClass?->major ?: 'Umum' }}
                         </dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Jam / Mata pelajaran</dt>
                         <dd class="mt-1 font-bold text-slate-900 dark:text-white">
-                            {{ $selectedEvaluation->period?->label ?? '-' }} / {{ $selectedEvaluation->subject?->name ?? '-' }}
+                            {{ $selectedEvaluation?->periodRangeLabel() ?? $selectedPeriod?->label ?? '-' }}
+                            @if($selectedPeriod)
+                                ({{ substr($selectedPeriod->start_time, 0, 5) }} – {{ substr(($selectedPeriodEnd ?? $selectedPeriod)->end_time, 0, 5) }})
+                            @endif
+                            / {{ $selectedSubject?->name ?? '-' }}
                         </dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Penilaian</dt>
                         <dd class="mt-1 font-bold text-slate-900 dark:text-white">
-                            {{ $selectedEvaluation->rating === null ? 'Tidak dinilai' : (collect(\App\Models\TeacherEvaluation::RATINGS)->firstWhere('value', $selectedEvaluation->rating)['label'] ?? $selectedEvaluation->rating) }}
+                            {{ $selectedAttendance || $selectedEvaluation?->rating === null
+                                ? 'Tidak dinilai'
+                                : (collect(\App\Models\TeacherEvaluation::RATINGS)->firstWhere('value', $selectedEvaluation->rating)['label'] ?? $selectedEvaluation->rating) }}
                         </dd>
                     </div>
                     <div>
                         <dt class="text-xs font-semibold text-slate-500 dark:text-gray-400">Diisi oleh</dt>
-                        <dd class="mt-1 font-bold text-slate-900 dark:text-white">{{ $selectedEvaluation->recordedBy?->name ?? '-' }}</dd>
+                        <dd class="mt-1 font-bold text-slate-900 dark:text-white">{{ $selectedRecord->recordedBy?->name ?? '-' }}</dd>
                     </div>
                 </dl>
 
                 <div class="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-gray-700 dark:bg-gray-900">
                     <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-gray-400">Catatan pengguna</h3>
                     <p class="mt-2 whitespace-pre-wrap text-sm text-slate-800 dark:text-gray-200">
-                        {{ $selectedEvaluation->note ?: 'Tidak ada catatan.' }}
+                        {{ $selectedRecord->note ?: 'Tidak ada catatan.' }}
                     </p>
                 </div>
 

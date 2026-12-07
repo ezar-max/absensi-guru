@@ -14,6 +14,7 @@ import { LockKeyhole, ShieldCheck } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useTheme } from '../../src/context/ThemeContext';
+import { Typography } from '../../src/constants/theme';
 import { getErrorMessage } from '../../src/services/api';
 
 export default function ChangePasswordScreen() {
@@ -141,8 +142,17 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 24,
   },
-  title: { fontSize: 26, fontWeight: '700' },
-  subtitle: { fontSize: 15, lineHeight: 23, marginTop: 10 },
+  title: {
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 24,
+    lineHeight: 32,
+  },
+  subtitle: {
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 15,
+    lineHeight: 23,
+    marginTop: 10,
+  },
   form: { gap: 14, marginTop: 30 },
   inputContainer: {
     minHeight: 54,
@@ -153,8 +163,17 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 14,
   },
-  input: { flex: 1, fontSize: 15, paddingVertical: 14 },
-  error: { fontSize: 14, lineHeight: 20 },
+  input: {
+    flex: 1,
+    fontFamily: Typography.fontFamily.regular,
+    fontSize: 15,
+    paddingVertical: 14,
+  },
+  error: {
+    fontFamily: Typography.fontFamily.medium,
+    fontSize: 14,
+    lineHeight: 20,
+  },
   button: {
     minHeight: 54,
     alignItems: 'center',
@@ -168,5 +187,9 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   buttonDisabled: { opacity: 0.65 },
-  buttonText: { color: '#fff', fontSize: 16, fontWeight: '700' },
+  buttonText: {
+    color: '#fff',
+    fontFamily: Typography.fontFamily.bold,
+    fontSize: 16,
+  },
 });

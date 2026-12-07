@@ -29,6 +29,11 @@ class Teacher extends Model
         return $this->hasMany(Schedule::class, 'teacher_id');
     }
 
+    public function manualAttendances(): HasMany
+    {
+        return $this->hasMany(Attendance::class, 'teacher_id')->whereNull('schedule_id');
+    }
+
     public function subjects(): BelongsToMany
     {
         return $this->belongsToMany(Subject::class)->withTimestamps();

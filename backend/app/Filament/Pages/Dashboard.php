@@ -3,6 +3,8 @@
 namespace App\Filament\Pages;
 
 use App\Filament\Widgets\AttentionNeededTable;
+use App\Filament\Widgets\AttendanceTrendChart;
+use App\Filament\Widgets\SchoolIdentityCard;
 use App\Filament\Widgets\TodayStatsOverview;
 use Filament\Actions\Action;
 use Filament\Pages\Dashboard as BaseDashboard;
@@ -18,6 +20,13 @@ class Dashboard extends BaseDashboard
     public function getSubheading(): ?string
     {
         return 'Pemantauan kehadiran pengajar secara real-time dan rekapitulasi aktivitas belajar mengajar hari ini.';
+    }
+
+    protected function getHeaderWidgets(): array
+    {
+        return [
+            SchoolIdentityCard::class,
+        ];
     }
 
     protected function getHeaderActions(): array
@@ -47,6 +56,7 @@ class Dashboard extends BaseDashboard
     {
         return [
             TodayStatsOverview::class,
+            AttendanceTrendChart::class,
             AttentionNeededTable::class,
         ];
     }

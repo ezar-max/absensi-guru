@@ -85,6 +85,10 @@ Akses salah satu alamat berikut di browser laptop:
 
 Login menggunakan akun Admin (`admin@gmail.com` / `admin123`).
 
+Untuk memfilter absensi berdasarkan kategori mata pelajaran, isi kolom **Kategori Mapel** pada **Data Master > Mata Pelajaran**, lalu pilih kategori pada filter **Absensi > Data Absensi**.
+
+Nama dan NIP penandatangan pada ekspor Excel Rekap Kehadiran dapat diatur melalui **Sistem > Pengaturan**. Tanggal ekspor terisi otomatis dan lokasi tanda tangan menggunakan **Gunungputri**.
+
 ### Alternatif 1-Klik di Windows
 Di laptop utama (`c:\laragon\www\absensi-guru`), Anda juga bisa menjalankan langsung file `START-DEVELOPMENT.bat` yang otomatis:
 1. Menjalankan `php artisan serve --host=0.0.0.0 --port=8000` di jendela baru.

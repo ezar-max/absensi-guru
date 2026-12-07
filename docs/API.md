@@ -335,3 +335,14 @@ Menghapus token perangkat milik pengguna yang sedang login, misalnya saat logout
 }
 ```
 
+## 13. GET `/api/history/export`
+Mengunduh gabungan riwayat absensi dan penilaian guru untuk kelas sekretaris yang sedang login dalam format `.xlsx`. File menyertakan kategori mata pelajaran dan blok tanda tangan Wakil Kepala Sekolah Bidang Kurikulum di bagian kanan bawah.
+
+### Query Params
+- `filter`: filter opsional, salah satu `all` (default), `terlambat`, atau `kosong`.
+  - `all`: seluruh riwayat absensi dan penilaian.
+  - `terlambat`: absensi berstatus terlambat.
+  - `kosong`: absensi berstatus kosong dan penilaian dengan guru tidak hadir.
+
+Endpoint ini memerlukan autentikasi Sanctum dan mengembalikan file bernama `riwayat-absensi-{filter}.xlsx`.
+

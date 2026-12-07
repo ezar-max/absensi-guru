@@ -5,13 +5,17 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\AttendanceResource\Pages;
 use App\Models\Attendance;
 use App\Models\AuditLog;
-use App\Models\Schedule;
+use App\Models\Period;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Teacher;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Auth;
 
 class AttendanceResource extends Resource
@@ -28,34 +32,74 @@ class AttendanceResource extends Resource
     {
         return $form
             ->schema([
+                Forms\Components\Select::make('class_id')
+                    ->label('Kelas')
+                    ->options(fn (): array => SchoolClass::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->required(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record))
+                    ->visible(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record)),
+                Forms\Components\DatePicker::make('date')
+                    ->label('Tanggal')
+                    ->default(now()->toDateString())
+                    ->disabledOn('edit')
+                    ->required(),
+                Forms\Components\Select::make('period_id')
+                    ->label('Jam Pelajaran')
+                    ->options(fn (): array => Period::query()
+                        ->orderBy('start_time')
+                        ->get(['id', 'label', 'start_time', 'end_time'])
+                        ->mapWithKeys(fn (Period $period): array => [
+                            $period->id => "{$period->label} (" . substr($period->start_time, 0, 5) . ' - ' . substr($period->end_time, 0, 5) . ')',
+                        ])
+                        ->all())
+                    ->required(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record))
+                    ->visible(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record)),
+                Forms\Components\Select::make('subject_id')
+                    ->label('Mata Pelajaran')
+                    ->options(fn (): array => Subject::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->required(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record))
+                    ->visible(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record)),
+                Forms\Components\Select::make('teacher_id')
+                    ->label('Guru')
+                    ->options(fn (): array => Teacher::query()
+                        ->where('is_active', true)
+                        ->orderBy('name')
+                        ->pluck('name', 'id')
+                        ->all())
+                    ->required(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record))
+                    ->visible(fn (string $context, ?Attendance $record): bool => self::isManualEntry($context, $record)),
                 Forms\Components\Select::make('schedule_id')
                     ->label('Jadwal Pelajaran')
                     ->relationship('schedule', 'id')
                     ->getOptionLabelFromRecordUsing(fn ($record) => "{$record->schoolClass?->name} - {$record->subject?->name} ({$record->teacher?->name})")
-                    ->disabledOn('edit')
-                    ->required(),
-                Forms\Components\DatePicker::make('date')
-                    ->label('Tanggal')
-                    ->disabledOn('edit')
-                    ->required(),
+                    ->disabled()
+                    ->required(fn (string $context, ?Attendance $record): bool => $context === 'edit' && (bool) $record?->schedule_id)
+                    ->visible(fn (string $context, ?Attendance $record): bool => $context === 'edit' && (bool) $record?->schedule_id),
                 Forms\Components\Select::make('status')
                     ->label('Status Kehadiran')
-                    ->options([
-                        'hadir' => 'Hadir',
-                        'terlambat' => 'Terlambat',
-                        'kosong' => 'Kosong (Tidak Hadir)',
-                        'izin' => 'Izin',
-                        'sakit' => 'Sakit',
-                        'dinas' => 'Dinas Luar',
-                    ])
+                    ->options(fn (string $context): array => $context === 'create'
+                        ? [
+                            'izin' => 'Izin',
+                            'sakit' => 'Sakit',
+                            'dinas' => 'Dinas Luar',
+                        ]
+                        : [
+                            'hadir' => 'Hadir',
+                            'terlambat' => 'Terlambat',
+                            'kosong' => 'Kosong (Tidak Hadir)',
+                            'izin' => 'Izin',
+                            'sakit' => 'Sakit',
+                            'dinas' => 'Dinas Luar',
+                        ])
                     ->required(),
                 Forms\Components\TimePicker::make('arrived_at')
                     ->label('Jam Datang')
-                    ->seconds(false),
+                    ->seconds(false)
+                    ->visibleOn('edit'),
                 Forms\Components\TextInput::make('late_minutes')
                     ->label('Menit Keterlambatan')
                     ->numeric()
-                    ->default(0),
+                    ->default(0)
+                    ->visibleOn('edit'),
                 Forms\Components\Textarea::make('note')
                     ->label('Catatan / Alasan Koreksi')
                     ->helperText('Wajib diisi bila melakukan koreksi data kehadiran')
@@ -64,30 +108,49 @@ class AttendanceResource extends Resource
             ]);
     }
 
+    private static function isManualEntry(string $context, ?Attendance $record): bool
+    {
+        return $context === 'create' || ! $record?->schedule_id;
+    }
+
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with([
+                'schedule.schoolClass',
+                'schedule.period',
+                'schedule.subject',
+                'schedule.teacher',
+                'schoolClass',
+                'period',
+                'subject',
+                'teacher',
+            ]))
             ->columns([
                 Tables\Columns\TextColumn::make('date')
                     ->label('Tanggal')
                     ->date('d M Y')
                     ->sortable(),
-                Tables\Columns\TextColumn::make('schedule.schoolClass.name')
+                Tables\Columns\TextColumn::make('class_display')
                     ->label('Kelas')
-                    ->sortable()
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('schedule.period.label')
+                    ->state(fn (Attendance $record): string => $record->schedule?->schoolClass?->name ?? $record->schoolClass?->name ?? '-'),
+                Tables\Columns\TextColumn::make('period_display')
                     ->label('Jam Ke')
-                    ->description(fn (Attendance $record) => $record->schedule?->period ? substr($record->schedule->period->start_time, 0, 5) . ' - ' . substr($record->schedule->period->end_time, 0, 5) : '')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('schedule.subject.name')
+                    ->state(fn (Attendance $record): string => $record->schedule?->period?->label ?? $record->period?->label ?? '-')
+                    ->description(fn (Attendance $record): ?string => ($period = $record->schedule?->period ?? $record->period)
+                        ? substr($period->start_time, 0, 5) . ' - ' . substr($period->end_time, 0, 5)
+                        : null),
+                Tables\Columns\TextColumn::make('subject_display')
                     ->label('Mata Pelajaran')
-                    ->sortable()
-                    ->searchable(),
-                Tables\Columns\TextColumn::make('schedule.teacher.name')
+                    ->state(fn (Attendance $record): string => $record->schedule?->subject?->name ?? $record->subject?->name ?? '-'),
+                Tables\Columns\TextColumn::make('subject_category')
+                    ->label('Kategori Mapel')
+                    ->state(fn (Attendance $record): string => $record->schedule?->subject?->category ?? $record->subject?->category ?? 'Belum dikategorikan')
+                    ->badge()
+                    ->color('gray'),
+                Tables\Columns\TextColumn::make('teacher_display')
                     ->label('Guru')
-                    ->sortable()
-                    ->searchable(),
+                    ->state(fn (Attendance $record): string => $record->schedule?->teacher?->name ?? $record->teacher?->name ?? '-'),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Status')
                     ->badge()
@@ -98,7 +161,7 @@ class AttendanceResource extends Resource
                         'izin', 'sakit', 'dinas' => 'info',
                         default => 'gray',
                     })
-                    ->formatStateUsing(fn (string $state): string => ucfirst($state)),
+                    ->formatStateUsing(fn (string $state): string => $state === 'dinas' ? 'Dinas Luar' : ucfirst($state)),
                 Tables\Columns\TextColumn::make('arrived_at')
                     ->label('Jam Datang')
                     ->time('H:i')
@@ -137,14 +200,44 @@ class AttendanceResource extends Resource
                         'kosong' => 'Kosong',
                         'izin' => 'Izin',
                         'sakit' => 'Sakit',
-                        'dinas' => 'Dinas',
+                        'dinas' => 'Dinas Luar',
                     ]),
                 Tables\Filters\SelectFilter::make('class')
                     ->label('Kelas')
-                    ->relationship('schedule.schoolClass', 'name'),
+                    ->options(fn (): array => SchoolClass::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $classId = $data['value'] ?? null;
+
+                        return $query->when($classId, fn (Builder $query) => $query->where(function (Builder $query) use ($classId) {
+                            $query->whereHas('schedule', fn (Builder $scheduleQuery) => $scheduleQuery->where('class_id', $classId))
+                                ->orWhere('class_id', $classId);
+                        }));
+                    }),
                 Tables\Filters\SelectFilter::make('teacher')
                     ->label('Guru')
-                    ->relationship('schedule.teacher', 'name'),
+                    ->options(fn (): array => Teacher::query()->orderBy('name')->pluck('name', 'id')->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $teacherId = $data['value'] ?? null;
+
+                        return $query->when($teacherId, fn (Builder $query) => $query->where(function (Builder $query) use ($teacherId) {
+                            $query->whereHas('schedule', fn (Builder $scheduleQuery) => $scheduleQuery->where('teacher_id', $teacherId))
+                                ->orWhere('teacher_id', $teacherId);
+                        }));
+                    }),
+                Tables\Filters\SelectFilter::make('subject_category')
+                    ->label('Kategori Mapel')
+                    ->options(fn (): array => Subject::query()
+                        ->whereNotNull('category')
+                        ->where('category', '<>', '')
+                        ->distinct()
+                        ->orderBy('category')
+                        ->pluck('category', 'category')
+                        ->all())
+                    ->query(function (Builder $query, array $data): Builder {
+                        $category = $data['value'] ?? null;
+
+                        return $query->when($category, fn (Builder $query): Builder => $query->forSubjectCategory($category));
+                    }),
             ])
             ->actions([
                 Tables\Actions\EditAction::make()
@@ -156,13 +249,24 @@ class AttendanceResource extends Resource
                         $oldData = $record->toArray();
                         $user = Auth::user();
 
-                        $record->update([
+                        $changes = [
                             'status' => $data['status'],
                             'arrived_at' => $data['arrived_at'] ?? null,
                             'late_minutes' => $data['late_minutes'] ?? 0,
                             'note' => $data['note'],
                             'updated_by' => $user->id,
-                        ]);
+                        ];
+
+                        if (! $record->schedule_id) {
+                            $changes += [
+                                'class_id' => $data['class_id'],
+                                'period_id' => $data['period_id'],
+                                'subject_id' => $data['subject_id'],
+                                'teacher_id' => $data['teacher_id'],
+                            ];
+                        }
+
+                        $record->update($changes);
 
                         AuditLog::log(
                             actor: $user,

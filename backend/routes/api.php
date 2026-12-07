@@ -2,8 +2,9 @@
 
 use App\Http\Controllers\Api\AttendanceController;
 use App\Http\Controllers\Api\AuthController;
-use App\Http\Controllers\Api\TeacherEvaluationController;
+use App\Http\Controllers\Api\HistoryExportController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\TeacherEvaluationController;
 use App\Http\Middleware\EnsurePasswordIsChanged;
 use Illuminate\Support\Facades\Route;
 
@@ -39,6 +40,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/attendance/today', [AttendanceController::class, 'today']);
         Route::post('/attendance', [AttendanceController::class, 'store']);
         Route::get('/attendance/history', [AttendanceController::class, 'history']);
+        Route::get('/history/export', HistoryExportController::class);
+        Route::patch('/attendance/{attendance}', [AttendanceController::class, 'update']);
 
         // Notifications
         Route::get('/notifications', [NotificationController::class, 'index']);

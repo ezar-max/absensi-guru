@@ -30,6 +30,10 @@ class SubjectResource extends Resource
                     ->required()
                     ->unique(ignoreRecord: true)
                     ->maxLength(100),
+                Forms\Components\TextInput::make('category')
+                    ->label('Kategori Mapel')
+                    ->placeholder('Misal: Umum atau Kejuruan')
+                    ->maxLength(100),
             ]);
     }
 
@@ -39,6 +43,11 @@ class SubjectResource extends Resource
             ->columns([
                 Tables\Columns\TextColumn::make('name')
                     ->label('Nama Mata Pelajaran')
+                    ->searchable()
+                    ->sortable(),
+                Tables\Columns\TextColumn::make('category')
+                    ->label('Kategori Mapel')
+                    ->placeholder('Belum dikategorikan')
                     ->searchable()
                     ->sortable(),
                 Tables\Columns\TextColumn::make('schedules_count')

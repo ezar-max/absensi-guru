@@ -308,11 +308,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Typography.fontFamily.bold,
-    fontSize: 22,
+    fontSize: Typography.titleScreen.fontSize,
+    lineHeight: Typography.titleScreen.lineHeight,
   },
   headerSubtitle: {
     fontFamily: Typography.fontFamily.regular,
-    fontSize: 12,
+    fontSize: Typography.caption.fontSize,
+    lineHeight: Typography.caption.lineHeight,
     marginTop: 2,
   },
   profileCard: {
@@ -346,7 +348,6 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.38)',
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 12,
     shadowColor: '#002d61',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.25,

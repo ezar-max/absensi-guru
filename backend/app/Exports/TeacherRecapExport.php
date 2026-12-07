@@ -29,10 +29,13 @@ class TeacherRecapExport implements FromCollection, WithHeadings, ShouldAutoSize
 
         $teachers = Teacher::with(['schedules.attendances' => function ($q) use ($startDate, $endDate) {
             $q->whereBetween('date', [$startDate, $endDate]);
+        }, 'manualAttendances' => function ($q) use ($startDate, $endDate) {
+            $q->whereBetween('date', [$startDate, $endDate]);
         }])->orderBy('name')->get();
 
         return $teachers->map(function (Teacher $teacher) {
-            $attendances = $teacher->schedules->flatMap->attendances;
+            $attendances = $teacher->schedules->flatMap->attendances
+                ->concat($teacher->manualAttendances);
 
             $total = $attendances->count();
             $hadir = $attendances->where('status', 'hadir')->count();

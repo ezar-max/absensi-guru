@@ -82,6 +82,8 @@ interface TodayEntry {
   evaluation_id: number | null;
   class_id: number;
   period_id: number;
+  period_end_id: number;
+  period_ids: number[];
   subject_id: number;
   teacher_id: number;
   class: string;
@@ -94,6 +96,9 @@ interface TodayEntry {
   rating_label: string | null;
   teacher_present: boolean | null;
   note: string | null;
+  attendance_locked: boolean;
+  attendance_status: 'kosong' | 'izin' | 'sakit' | 'dinas' | null;
+  attendance_status_label: string | null;
   created_at: string | null;
 }
 
@@ -104,7 +109,7 @@ interface TodayResponse {
   data: TodayEntry[];
 }
 
-type PickerName = 'major' | 'class' | 'period' | 'subject' | 'teacher';
+type PickerName = 'major' | 'class' | 'period' | 'period_end' | 'subject' | 'teacher';
 
 interface PickerChoice {
   id: number;
@@ -130,6 +135,7 @@ export default function TeacherRatingScreen() {
   const [classId, setClassId] = useState<number | null>(null);
   const [major, setMajor] = useState<string | null>(null);
   const [periodId, setPeriodId] = useState<number | null>(null);
+  const [periodEndId, setPeriodEndId] = useState<number | null>(null);
   const [subjectId, setSubjectId] = useState<number | null>(null);
   const [teacherId, setTeacherId] = useState<number | null>(null);
   const [rating, setRating] = useState<string | null>(null);
@@ -220,15 +226,53 @@ export default function TeacherRatingScreen() {
 
   const selectedClass = classes.find((item) => item.id === classId);
   const selectedPeriod = periods.find((item) => item.id === periodId);
+  const orderedPeriods = useMemo(
+    () => [...periods].sort((a, b) => a.start.localeCompare(b.start)),
+    [periods]
+  );
   const selectedSubject = subjects.find((item) => item.id === subjectId);
   const selectedTeacher = teachers.find((item) => item.id === teacherId);
   const subjectTeachers = teachers.filter((teacher) => teacher.subject_ids.includes(subjectId ?? -1));
-  const savedEntries = todayEntries.filter((entry) => entry.evaluation_id !== null);
+  const selectedScheduleBlock = todayEntries.find((entry) => (
+    entry.schedule_id !== null
+    && entry.class_id === classId
+    && periodId !== null
+    && entry.period_ids.includes(periodId)
+  ));
+  const effectivePeriodEndId = periodEndId ?? selectedScheduleBlock?.period_end_id ?? periodId;
+  const selectedPeriodEnd = periods.find((item) => item.id === effectivePeriodEndId);
+  const periodStartIndex = orderedPeriods.findIndex((item) => item.id === periodId);
+  const periodEndIndex = orderedPeriods.findIndex((item) => item.id === effectivePeriodEndId);
+  const selectedPeriodRangeIds = periodStartIndex >= 0 && periodEndIndex >= periodStartIndex
+    ? orderedPeriods.slice(periodStartIndex, periodEndIndex + 1).map((item) => item.id)
+    : [];
+  const reportedAbsenceForSlot = todayEntries.find((entry) => (
+    entry.attendance_locked
+    && entry.class_id === classId
+    && selectedPeriodRangeIds.some((selectedId) => entry.period_ids.includes(selectedId))
+  ));
+  const selectedReportedAbsence = todayEntries.find((entry) => (
+    entry.attendance_locked
+    && entry.class_id === classId
+    && selectedPeriodRangeIds.some((selectedId) => entry.period_ids.includes(selectedId))
+    && entry.subject_id === subjectId
+    && entry.teacher_id === teacherId
+  ));
+  const savedEntries = todayEntries.filter((entry) => (
+    entry.evaluation_id !== null || entry.attendance_locked
+  ));
   const hasRequiredDetail = teacherPresent === true
     ? Boolean(rating)
     : teacherPresent === false
       ? Boolean(note.trim())
       : false;
+
+  useEffect(() => {
+    if (!selectedReportedAbsence) return;
+    setTeacherPresent(false);
+    setRating(null);
+    setNote(selectedReportedAbsence.note ?? '');
+  }, [selectedReportedAbsence]);
 
   const availableMajors = useMemo(
     () => Array.from(new Set(classes.map((item) => item.major.trim() || 'Umum'))).sort(),
@@ -239,10 +283,13 @@ export default function TeacherRatingScreen() {
   const canSubmit = Boolean(
     classId
     && periodId
+    && selectedPeriodRangeIds.length > 0
     && subjectId
     && teacherId
     && hasRequiredDetail
-    && activePeriodId === periodId
+    && activePeriodId !== null
+    && selectedPeriodRangeIds.includes(activePeriodId)
+    && !reportedAbsenceForSlot
     && !holiday
     && !saving
   );
@@ -254,7 +301,9 @@ export default function TeacherRatingScreen() {
       case 'class':
         return { title: 'Pilih Kelas', icon: <School size={18} color={colors.primary} /> };
       case 'period':
-        return { title: 'Pilih Jam Pelajaran', icon: <Clock size={18} color={colors.primary} /> };
+        return { title: 'Pilih Jam Mulai', icon: <Clock size={18} color={colors.primary} /> };
+      case 'period_end':
+        return { title: 'Pilih Sampai Jam', icon: <Clock size={18} color={colors.primary} /> };
       case 'subject':
         return { title: 'Pilih Mata Pelajaran', icon: <BookOpen size={18} color={colors.primary} /> };
       case 'teacher':
@@ -276,11 +325,21 @@ export default function TeacherRatingScreen() {
       }));
     }
     if (picker === 'period') {
-      return periods.map((item) => ({
+      return orderedPeriods.map((item) => ({
         id: item.id,
         label: item.label,
         detail: `${item.start} - ${item.end}`,
       }));
+    }
+    if (picker === 'period_end') {
+      const startIndex = orderedPeriods.findIndex((item) => item.id === periodId);
+      return orderedPeriods
+        .slice(startIndex >= 0 ? startIndex : 0)
+        .map((item) => ({
+          id: item.id,
+          label: item.label,
+          detail: `${item.start} - ${item.end}`,
+        }));
     }
     if (picker === 'subject') {
       return subjects.map((item) => ({ id: item.id, label: item.name }));
@@ -289,7 +348,7 @@ export default function TeacherRatingScreen() {
       return subjectTeachers.map((item) => ({ id: item.id, label: item.name }));
     }
     return [];
-  }, [availableMajors, filteredClasses, periods, picker, subjectTeachers, subjects]);
+  }, [availableMajors, filteredClasses, orderedPeriods, periodId, picker, subjectTeachers, subjects]);
 
   const filteredPickerChoices = useMemo(() => {
     if (!pickerSearch.trim()) return pickerChoices;
@@ -308,19 +367,55 @@ export default function TeacherRatingScreen() {
     if (picker === 'major') {
       setMajor(choice.label);
       setClassId(null);
+      setSubjectId(null);
+      setTeacherId(null);
+      setPeriodEndId(null);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
     }
-    if (picker === 'class') setClassId(choice.id);
-    if (picker === 'period') setPeriodId(choice.id);
+    if (picker === 'class') {
+      setClassId(choice.id);
+      setSubjectId(null);
+      setTeacherId(null);
+      setPeriodEndId(null);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
+    }
+    if (picker === 'period') {
+      setPeriodId(choice.id);
+      setPeriodEndId(null);
+      setSubjectId(null);
+      setTeacherId(null);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
+    }
+    if (picker === 'period_end') {
+      setPeriodEndId(choice.id);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
+    }
     if (picker === 'subject') {
       setSubjectId(choice.id);
       setTeacherId(null);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
     }
-    if (picker === 'teacher') setTeacherId(choice.id);
+    if (picker === 'teacher') {
+      setTeacherId(choice.id);
+      setTeacherPresent(null);
+      setRating(null);
+      setNote('');
+    }
     setPicker(null);
   };
 
   const submitRating = async () => {
-    if (!canSubmit || !classId || !periodId || !subjectId || !teacherId || teacherPresent === null) {
+    if (!canSubmit || !classId || !periodId || !effectivePeriodEndId || !subjectId || !teacherId || teacherPresent === null) {
       return;
     }
 
@@ -329,6 +424,7 @@ export default function TeacherRatingScreen() {
       await api.post('/teacher-ratings', {
         class_id: classId,
         period_id: periodId,
+        ...(periodEndId !== null ? { period_end_id: periodEndId } : {}),
         subject_id: subjectId,
         teacher_id: teacherId,
         rating: teacherPresent ? rating : null,
@@ -421,7 +517,15 @@ export default function TeacherRatingScreen() {
         {/* Header Bersih & Modern */}
         <View style={styles.header}>
           <View style={styles.headerTopRow}>
-            <View style={styles.categoryPill} />
+            <View
+              style={[
+                styles.categoryPill,
+                { backgroundColor: colors.accentSoft, borderColor: colors.border },
+              ]}
+            >
+              <View style={[styles.categoryDot, { backgroundColor: colors.accent }]} />
+              <Text style={[styles.categoryText, { color: colors.accentText }]}>MONITORING HARIAN</Text>
+            </View>
             <View style={[styles.datePill, { backgroundColor: colors.primarySoft, borderColor: colors.border }]}>
               <CalendarDays size={12} color={colors.primary} style={{ marginRight: 4 }} />
               <Text style={[styles.datePillText, { color: colors.textSecondary }]}>{shortDate}</Text>
@@ -467,18 +571,28 @@ export default function TeacherRatingScreen() {
                 !major
               )}
               {renderSelectField(
-                'Jam Pelajaran',
+                'Jam Mulai',
                 selectedPeriod ? `${selectedPeriod.label} · (${selectedPeriod.start} - ${selectedPeriod.end})` : undefined,
-                'Pilih jam pelajaran',
+                'Pilih jam mulai',
                 'period',
                 <Clock size={16} color={selectedPeriod ? colors.primary : colors.textMuted} />
               )}
+              {renderSelectField(
+                'Sampai Jam',
+                selectedPeriodEnd ? `${selectedPeriodEnd.label} · (${selectedPeriodEnd.start} - ${selectedPeriodEnd.end})` : undefined,
+                'Pilih jam akhir',
+                'period_end',
+                <Clock size={16} color={selectedPeriodEnd ? colors.primary : colors.textMuted} />,
+                !periodId
+              )}
+
               {renderSelectField(
                 'Mata Pelajaran',
                 selectedSubject?.name,
                 'Pilih mata pelajaran',
                 'subject',
-                <BookOpen size={16} color={selectedSubject ? colors.primary : colors.textMuted} />
+                <BookOpen size={16} color={selectedSubject ? colors.primary : colors.textMuted} />,
+                Boolean(selectedReportedAbsence)
               )}
               <View style={[styles.formStepHeader, styles.nextFormStep]}>
                 <View style={[styles.stepNumber, { backgroundColor: colors.accentSoft }]}>
@@ -495,7 +609,26 @@ export default function TeacherRatingScreen() {
                 subjectId ? 'Pilih guru pengampu' : 'Pilih mata pelajaran terlebih dahulu',
                 'teacher',
                 <User size={16} color={selectedTeacher ? colors.primary : colors.textMuted} />,
-                !subjectId
+                !subjectId || Boolean(selectedReportedAbsence)
+              )}
+
+              {reportedAbsenceForSlot && (
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <AlertCircle size={15} color={colors.primary} />
+                  <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
+                    {selectedReportedAbsence
+                      ? `Data Absensi mencatat ${selectedReportedAbsence.attendance_status_label ?? 'Tidak Hadir'}. Status Tidak Hadir dan keterangannya terisi otomatis.`
+                      : `${reportedAbsenceForSlot.teacher} tercatat ${reportedAbsenceForSlot.attendance_status_label ?? 'Tidak Hadir'} di Data Absensi. Pilih guru tersebut agar status dan keterangannya terisi otomatis.`}
+                  </Text>
+                </View>
               )}
 
               {/* Status Kehadiran Guru */}
@@ -505,11 +638,13 @@ export default function TeacherRatingScreen() {
                   <TouchableOpacity
                     activeOpacity={0.8}
                     onPress={() => setTeacherPresent(true)}
+                    disabled={Boolean(reportedAbsenceForSlot) || saving}
                     style={[
                       styles.presenceBtn,
                       teacherPresent === true
                         ? { backgroundColor: colors.successSoft, borderColor: colors.success }
                         : { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      (Boolean(reportedAbsenceForSlot) || saving) && { opacity: 0.65 },
                     ]}
                   >
                     <View
@@ -539,11 +674,13 @@ export default function TeacherRatingScreen() {
                       setTeacherPresent(false);
                       setRating(null);
                     }}
+                    disabled={Boolean(reportedAbsenceForSlot) || saving}
                     style={[
                       styles.presenceBtn,
                       teacherPresent === false
                         ? { backgroundColor: colors.dangerSoft, borderColor: colors.danger }
                         : { backgroundColor: colors.inputBg, borderColor: colors.border },
+                      (Boolean(reportedAbsenceForSlot) || saving) && { opacity: 0.65 },
                     ]}
                   >
                     <View
@@ -616,7 +753,7 @@ export default function TeacherRatingScreen() {
                     Pengisian hanya dapat disimpan saat jam pelajaran sedang berlangsung.
                   </Text>
                 </View>
-              ) : periodId !== activePeriodId ? (
+              ) : !selectedPeriodRangeIds.includes(activePeriodId) ? (
                 <View
                   style={[
                     styles.notice,
@@ -709,7 +846,9 @@ export default function TeacherRatingScreen() {
                 >
                   <AlertCircle size={15} color={colors.primary} />
                   <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
-                    Nilai tidak perlu diisi. Catatan wajib menjelaskan ketidakhadiran guru.
+                    {selectedReportedAbsence
+                      ? 'Status tidak hadir sudah tercatat di Data Absensi dan tidak perlu dikirim ulang.'
+                      : 'Nilai tidak perlu diisi. Catatan wajib menjelaskan ketidakhadiran guru.'}
                   </Text>
                 </View>
               ) : null}
@@ -718,14 +857,21 @@ export default function TeacherRatingScreen() {
               <View style={styles.fieldGroup}>
                 <View style={styles.labelRow}>
                   <Text style={[styles.fieldLabel, { color: colors.text }]}>
-                    Catatan ({teacherPresent === false ? 'Wajib' : 'Opsional'})
+                    {reportedAbsenceForSlot
+                      ? 'Keterangan dari Data Absensi'
+                      : `Catatan (${teacherPresent === false ? 'Wajib' : 'Opsional'})`}
                   </Text>
                   <Text style={[styles.charCount, { color: colors.textMuted }]}>{note.length}/500</Text>
                 </View>
                 <TextInput
-                  value={note}
+                  value={reportedAbsenceForSlot
+                    ? selectedReportedAbsence?.note ?? reportedAbsenceForSlot.note ?? ''
+                    : note}
                   onChangeText={setNote}
-                  placeholder={teacherPresent === false
+                  editable={!reportedAbsenceForSlot}
+                  placeholder={reportedAbsenceForSlot
+                    ? 'Keterangan dari Data Absensi'
+                    : teacherPresent === false
                     ? 'Jelaskan alasan atau keterangan guru tidak hadir...'
                     : 'Tambahkan catatan keterangan mengajar...'}
                   placeholderTextColor={colors.textMuted}
@@ -755,7 +901,9 @@ export default function TeacherRatingScreen() {
                 ) : (
                   <View style={styles.submitBtnContent}>
                     <CheckCircle2 size={17} color="#ffffff" style={{ marginRight: 8 }} />
-                    <Text style={styles.submitButtonText}>Simpan Penilaian</Text>
+                    <Text style={styles.submitButtonText}>
+                      {reportedAbsenceForSlot ? 'Sudah dicatat di Data Absensi' : 'Simpan Penilaian'}
+                    </Text>
                   </View>
                 )}
               </TouchableOpacity>
@@ -832,7 +980,7 @@ export default function TeacherRatingScreen() {
                   >
                     <Star size={11} color={colors.warning} fill={colors.warning} style={{ marginRight: 4 }} />
                     <Text style={[styles.ratingBadgeSmText, { color: colors.warningText }]}>
-                      {entry.rating_label || entry.rating || (entry.teacher_present === false ? 'Tidak dinilai' : '—')}
+                      {entry.attendance_status_label || entry.rating_label || entry.rating || (entry.teacher_present === false ? 'Tidak dinilai' : '—')}
                     </Text>
                   </View>
                   {entry.note && (
@@ -1007,7 +1155,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   contentContainer: {
-    paddingHorizontal: 16,
+    paddingHorizontal: Spacing.xl,
     paddingTop: 10,
     paddingBottom: 110,
   },
@@ -1060,12 +1208,13 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: Typography.fontFamily.bold,
-    fontSize: 23,
+    fontSize: Typography.titleScreen.fontSize,
+    lineHeight: Typography.titleScreen.lineHeight,
     letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontFamily: Typography.fontFamily.regular,
-    fontSize: 12.5,
+    fontSize: Typography.caption.fontSize,
     color: '#64748b',
     marginTop: 2,
     lineHeight: 18,
