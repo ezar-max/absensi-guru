@@ -45,8 +45,8 @@ class ScheduleResource extends Resource
                         3 => 'Rabu',
                         4 => 'Kamis',
                         5 => 'Jumat',
-                        6 => 'Sabtu',
                     ])
+                    ->rules(['in:1,2,3,4,5'])
                     ->required(),
                 Forms\Components\Select::make('period_id')
                     ->label('Jam Pelajaran')
@@ -108,7 +108,6 @@ class ScheduleResource extends Resource
                         3 => 'Rabu',
                         4 => 'Kamis',
                         5 => 'Jumat',
-                        6 => 'Sabtu',
                     ]),
                 Tables\Filters\SelectFilter::make('teacher_id')
                     ->label('Filter Guru')

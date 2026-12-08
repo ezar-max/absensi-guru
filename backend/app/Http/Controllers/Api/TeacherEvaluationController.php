@@ -386,6 +386,17 @@ class TeacherEvaluationController extends Controller
             ]);
         }
 
+        $teacher = Teacher::query()
+            ->where('is_active', true)
+            ->whereHas('subjects', fn ($query) => $query->where('subjects.id', $validated['subject_id']))
+            ->find($validated['teacher_id']);
+
+        if (!$teacher) {
+            throw ValidationException::withMessages([
+                'message' => ['Guru tidak aktif atau tidak mengajar mapel yang dipilih.'],
+            ]);
+        }
+
         $classSchedules = Schedule::query()
             ->where('class_id', $validated['class_id'])
             ->where('day_of_week', $now->dayOfWeekIso)
@@ -396,6 +407,12 @@ class TeacherEvaluationController extends Controller
                 && (int) $block['first']->subject_id === (int) $validated['subject_id']
                 && (int) $block['first']->teacher_id === (int) $validated['teacher_id']
         );
+        if ($classSchedules->isNotEmpty() && !$scheduleBlock) {
+            throw ValidationException::withMessages([
+                'message' => ['Jam pelajaran, mata pelajaran, dan guru harus sesuai dengan jadwal kelas hari ini.'],
+            ]);
+        }
+
         if (isset($validated['period_end_id'])) {
             $periodId = (int) $validated['period_id'];
             $periodEndId = (int) $validated['period_end_id'];
@@ -409,6 +426,11 @@ class TeacherEvaluationController extends Controller
             }
 
             $periodIds = $this->periodIdsBetween($startPeriod, $endPeriod);
+            if ($scheduleBlock && $periodIds->diff($scheduleBlock['period_ids'])->isNotEmpty()) {
+                throw ValidationException::withMessages([
+                    'period_end_id' => ['Jam akhir tidak boleh melewati rentang jadwal kelas hari ini.'],
+                ]);
+            }
         } else {
             $periodIds = $scheduleBlock['period_ids'] ?? collect([(int) $validated['period_id']]);
             $periodId = $scheduleBlock
@@ -435,17 +457,6 @@ class TeacherEvaluationController extends Controller
         if ($reportedAbsence) {
             throw ValidationException::withMessages([
                 'message' => ["Absensi sudah tercatat di Data Absensi dengan status {$reportedAbsence->status_label} dan tidak dapat diubah pada form penilaian."],
-            ]);
-        }
-
-        $teacher = Teacher::query()
-            ->where('is_active', true)
-            ->whereHas('subjects', fn ($query) => $query->where('subjects.id', $validated['subject_id']))
-            ->find($validated['teacher_id']);
-
-        if (!$teacher) {
-            throw ValidationException::withMessages([
-                'message' => ['Guru tidak aktif atau tidak mengajar mapel yang dipilih.'],
             ]);
         }
 

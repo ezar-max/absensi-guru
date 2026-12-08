@@ -14,11 +14,11 @@ use Throwable;
 
 class ManageScheduleGrid extends Page
 {
-    protected static bool $shouldRegisterNavigation = false;
+    protected static bool $shouldRegisterNavigation = true;
     protected static ?string $navigationIcon = 'heroicon-o-table-cells';
     protected static ?string $navigationGroup = 'Jadwal';
-    protected static ?string $navigationLabel = 'Grid Jadwal';
-    protected static ?string $title = 'Penyusunan Grid Jadwal Kelas';
+    protected static ?string $navigationLabel = 'Jadwal Pelajaran';
+    protected static ?string $title = 'Jadwal Pelajaran Kelas';
     protected static ?int $navigationSort = 1;
     protected static string $view = 'filament.pages.manage-schedule-grid';
 
@@ -38,7 +38,6 @@ class ManageScheduleGrid extends Page
         3 => 'Rabu',
         4 => 'Kamis',
         5 => 'Jumat',
-        6 => 'Sabtu',
     ];
 
     public function mount(): void
@@ -93,7 +92,7 @@ class ManageScheduleGrid extends Page
     {
         $this->validate([
             'selectedClassId' => 'required|exists:classes,id',
-            'modalDayOfWeek' => 'required|integer|between:1,6',
+            'modalDayOfWeek' => 'required|integer|between:1,5',
             'modalPeriodId' => 'required|exists:periods,id',
             'modalSubjectId' => 'required|exists:subjects,id',
             'modalTeacherId' => 'required|exists:teachers,id',

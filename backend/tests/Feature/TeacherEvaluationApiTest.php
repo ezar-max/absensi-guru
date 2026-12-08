@@ -136,6 +136,35 @@ class TeacherEvaluationApiTest extends TestCase
         $this->assertTrue($evaluation->teacher_present);
     }
 
+    public function test_secretary_cannot_submit_details_that_do_not_match_the_class_schedule(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-23 07:30:00', 'Asia/Jakarta'));
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 1,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->physics->id,
+            'teacher_id' => $this->physicsTeacher->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('message')
+            ->assertJsonPath(
+                'errors.message.0',
+                'Jam pelajaran, mata pelajaran, dan guru harus sesuai dengan jadwal kelas hari ini.'
+            );
+    }
+
     public function test_submitted_rating_is_returned_in_secretary_history(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-21 07:30:00'));
@@ -236,6 +265,30 @@ class TeacherEvaluationApiTest extends TestCase
             ->assertJsonPath('data.0.rating_label', 'Baik');
     }
 
+    public function test_secretary_today_api_uses_the_weekday_schedule_stored_in_database(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2026-11-23 07:30:00', 'Asia/Jakarta'));
+        $schedule = Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 1,
+            'period_id' => $this->period->id,
+            'subject_id' => $this->physics->id,
+            'teacher_id' => $this->physicsTeacher->id,
+        ]);
+        $token = $this->secretary->createToken('test')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->getJson('/api/teacher-ratings/today')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.schedule_id', $schedule->id)
+            ->assertJsonPath('data.0.class_id', $this->assignedClass->id)
+            ->assertJsonPath('data.0.period_id', $this->period->id)
+            ->assertJsonPath('data.0.subject', $this->physics->name)
+            ->assertJsonPath('data.0.teacher', $this->physicsTeacher->name)
+            ->assertJsonPath('data.0.can_rate', true);
+    }
+
     public function test_contiguous_periods_are_saved_as_one_teacher_evaluation_block(): void
     {
         Carbon::setTestNow(Carbon::parse('2026-11-21 08:00:00', 'Asia/Jakarta'));
@@ -312,6 +365,11 @@ class TeacherEvaluationApiTest extends TestCase
             'start_time' => '08:30:00',
             'end_time' => '09:00:00',
         ]);
+        $fourthPeriod = Period::create([
+            'label' => 'Jam ke-4',
+            'start_time' => '09:00:00',
+            'end_time' => '09:45:00',
+        ]);
         Schedule::create([
             'class_id' => $this->assignedClass->id,
             'day_of_week' => 6,
@@ -323,6 +381,13 @@ class TeacherEvaluationApiTest extends TestCase
             'class_id' => $this->assignedClass->id,
             'day_of_week' => 6,
             'period_id' => $thirdPeriod->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
+        ]);
+        Schedule::create([
+            'class_id' => $this->assignedClass->id,
+            'day_of_week' => 6,
+            'period_id' => $fourthPeriod->id,
             'subject_id' => $this->physics->id,
             'teacher_id' => $this->physicsTeacher->id,
         ]);
@@ -333,6 +398,19 @@ class TeacherEvaluationApiTest extends TestCase
                 'class_id' => $this->assignedClass->id,
                 'period_id' => $secondPeriod->id,
                 'period_end_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'rating' => 'baik',
+                'teacher_present' => true,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('period_end_id');
+
+        $this->withHeader('Authorization', 'Bearer ' . $token)
+            ->postJson('/api/teacher-ratings', [
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $secondPeriod->id,
+                'period_end_id' => $fourthPeriod->id,
                 'subject_id' => $this->math->id,
                 'teacher_id' => $this->mathTeacher->id,
                 'rating' => 'baik',
@@ -388,8 +466,8 @@ class TeacherEvaluationApiTest extends TestCase
             'class_id' => $this->assignedClass->id,
             'day_of_week' => 6,
             'period_id' => $thirdPeriod->id,
-            'subject_id' => $this->physics->id,
-            'teacher_id' => $this->physicsTeacher->id,
+            'subject_id' => $this->math->id,
+            'teacher_id' => $this->mathTeacher->id,
         ]);
         Attendance::create([
             'schedule_id' => $thirdSchedule->id,
@@ -918,6 +996,7 @@ class TeacherEvaluationApiTest extends TestCase
         $this->assertSame(1, $data['teacherAbsentCount']);
         $this->assertSame(0, $data['teacherPresentCount']);
         $this->assertSame(1, $data['teacherSummaries'][0]['total']);
+        $this->assertSame('Belum dinilai', $data['teacherSummaries'][0]['dominant_rating_label']);
 
         $page->showDetails($attendance->id, 'attendance');
         $this->assertSame($attendance->id, $page->getViewData()['selectedAttendance']->id);
@@ -925,5 +1004,60 @@ class TeacherEvaluationApiTest extends TestCase
         $export = (new TeacherRatingRecapExport(11, 2026))->collection();
         $this->assertCount(1, $export);
         $this->assertSame('Guru tidak masuk (Dinas Luar)', $export->first()['teacher_presence']);
+    }
+
+    public function test_recap_status_uses_most_frequent_rating_and_handles_ties(): void
+    {
+        foreach (range(1, 20) as $day) {
+            TeacherEvaluation::create([
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'date' => sprintf('2026-11-%02d', $day),
+                'rating' => 'sangat_baik',
+                'teacher_present' => true,
+                'recorded_by' => $this->secretary->id,
+            ]);
+        }
+
+        foreach (range(21, 25) as $day) {
+            TeacherEvaluation::create([
+                'class_id' => $this->assignedClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->math->id,
+                'teacher_id' => $this->mathTeacher->id,
+                'date' => sprintf('2026-11-%02d', $day),
+                'rating' => 'baik',
+                'teacher_present' => true,
+                'recorded_by' => $this->secretary->id,
+            ]);
+        }
+
+        foreach ([['baik', 26], ['baik', 27], ['cukup', 28], ['cukup', 29]] as [$rating, $day]) {
+            TeacherEvaluation::create([
+                'class_id' => $this->otherClass->id,
+                'period_id' => $this->period->id,
+                'subject_id' => $this->physics->id,
+                'teacher_id' => $this->physicsTeacher->id,
+                'date' => sprintf('2026-11-%02d', $day),
+                'rating' => $rating,
+                'teacher_present' => true,
+                'recorded_by' => $this->secretary->id,
+            ]);
+        }
+
+        $page = new AttendanceRecap();
+        $page->month = 11;
+        $page->year = 2026;
+        $summaries = $page->getViewData()['teacherSummaries'];
+        $mathSummary = $summaries->firstWhere('teacher', $this->mathTeacher->name);
+        $physicsSummary = $summaries->firstWhere('teacher', $this->physicsTeacher->name);
+
+        $this->assertSame(20, $mathSummary['rating_counts']['sangat_baik']);
+        $this->assertSame('Sangat baik', $mathSummary['dominant_rating_label']);
+        $this->assertSame('sangat_baik', $mathSummary['dominant_rating_tone']);
+        $this->assertSame('Imbang', $physicsSummary['dominant_rating_label']);
+        $this->assertSame('tie', $physicsSummary['dominant_rating_tone']);
     }
 }

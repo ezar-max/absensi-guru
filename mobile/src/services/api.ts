@@ -1,7 +1,7 @@
 import axios from 'axios';
 import * as SecureStore from 'expo-secure-store';
 
-const DEFAULT_API_URL = 'http://192.168.1.111:8000/api';
+const DEFAULT_API_URL = 'http://192.168.1.15:8000/api';
 
 const isStaleOrPlaceholderUrl = (url: string) =>
   url.includes('10.38.129.109')
@@ -9,7 +9,7 @@ const isStaleOrPlaceholderUrl = (url: string) =>
   || url.includes('192.168.18.106')
   || url.includes('192.168.1.8')
   || url.includes('192.168.1.13')
-  || url.includes('192.168.1.15')
+  || url.includes('192.168.1.111')
   || url.includes('abc123xyz.ngrok-free.app');
 
 let initialUrl = process.env.EXPO_PUBLIC_API_URL?.trim() || DEFAULT_API_URL;

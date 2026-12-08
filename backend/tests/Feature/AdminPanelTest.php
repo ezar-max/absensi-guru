@@ -3,10 +3,15 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\ManageSettings;
+use App\Filament\Pages\ManageScheduleGrid;
 use App\Filament\Resources\SecretaryResource;
 use App\Models\AuditLog;
 use App\Models\Holiday;
 use App\Models\Major;
+use App\Models\Period;
+use App\Models\SchoolClass;
+use App\Models\Subject;
+use App\Models\Teacher;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -34,6 +39,54 @@ class AdminPanelTest extends TestCase
 
         $response = $this->actingAs($admin)->get('/admin');
         $response->assertStatus(200);
+    }
+
+    public function test_admin_can_manage_weekday_class_schedules_from_the_grid(): void
+    {
+        ['admin' => $admin, 'class' => $class, 'period' => $period, 'subject' => $subject, 'teacher' => $teacher]
+            = $this->createScheduleGridFixtures();
+
+        $this->actingAs($admin);
+
+        $this->get(route('filament.admin.pages.manage-schedule-grid'))
+            ->assertOk()
+            ->assertSee('Senin')
+            ->assertSee('Jumat')
+            ->assertDontSee('Sabtu');
+
+        Livewire::test(ManageScheduleGrid::class)
+            ->set('selectedClassId', $class->id)
+            ->call('openCreateSlot', 5, $period->id)
+            ->set('modalSubjectId', $subject->id)
+            ->set('modalTeacherId', $teacher->id)
+            ->call('saveSlot')
+            ->assertHasNoErrors();
+
+        $this->assertDatabaseHas('schedules', [
+            'class_id' => $class->id,
+            'day_of_week' => 5,
+            'period_id' => $period->id,
+            'subject_id' => $subject->id,
+            'teacher_id' => $teacher->id,
+        ]);
+    }
+
+    public function test_schedule_grid_rejects_saturday_slots(): void
+    {
+        ['admin' => $admin, 'class' => $class, 'period' => $period, 'subject' => $subject, 'teacher' => $teacher]
+            = $this->createScheduleGridFixtures();
+
+        $this->actingAs($admin);
+
+        Livewire::test(ManageScheduleGrid::class)
+            ->set('selectedClassId', $class->id)
+            ->call('openCreateSlot', 6, $period->id)
+            ->set('modalSubjectId', $subject->id)
+            ->set('modalTeacherId', $teacher->id)
+            ->call('saveSlot')
+            ->assertHasErrors(['modalDayOfWeek']);
+
+        $this->assertDatabaseCount('schedules', 0);
     }
 
     public function test_admin_can_save_recap_signatory_settings(): void
@@ -157,5 +210,35 @@ class AdminPanelTest extends TestCase
 
         $this->assertSame($latestActivity->format('Y-m-d H:i:s'), $record->latest_activity_at);
         $this->assertCount(2, $record->auditLogs);
+    }
+
+    /**
+     * @return array{admin: User, class: SchoolClass, period: Period, subject: Subject, teacher: Teacher}
+     */
+    private function createScheduleGridFixtures(): array
+    {
+        return [
+            'admin' => User::create([
+                'name' => 'Admin Jadwal',
+                'email' => 'admin_jadwal@test.com',
+                'password' => bcrypt('password'),
+                'role' => 'admin',
+                'is_active' => true,
+            ]),
+            'class' => SchoolClass::create([
+                'name' => 'X Jadwal',
+                'academic_year' => '2026/2027',
+            ]),
+            'period' => Period::create([
+                'label' => 'Jam ke-1',
+                'start_time' => '07:00:00',
+                'end_time' => '07:45:00',
+            ]),
+            'subject' => Subject::create(['name' => 'Matematika']),
+            'teacher' => Teacher::create([
+                'name' => 'Guru Matematika',
+                'is_active' => true,
+            ]),
+        ];
     }
 }

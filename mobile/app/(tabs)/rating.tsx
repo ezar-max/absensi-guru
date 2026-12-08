@@ -189,14 +189,29 @@ export default function TeacherRatingScreen() {
       setSubjects(options.subjects);
       setTeachers(options.teachers);
       setRatingOptions(options.ratings);
-      setPeriodId((current) => today.active_period_id ?? current);
+      setPeriodId((current) => {
+        const classSchedules = today.data.filter((entry) => (
+          entry.schedule_id !== null && entry.class_id === classId
+        ));
+        if (classSchedules.length > 0) {
+          const currentSchedule = classSchedules.find((entry) => (
+            current !== null && entry.period_ids.includes(current)
+          ));
+          const activeSchedule = classSchedules.find((entry) => (
+            today.active_period_id !== null && entry.period_ids.includes(today.active_period_id)
+          ));
+          return currentSchedule?.period_id ?? activeSchedule?.period_id ?? classSchedules[0].period_id;
+        }
+
+        return today.active_period_id ?? current;
+      });
     } catch (error) {
       showToast(getErrorMessage(error), 'error');
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, []);
+  }, [classId]);
 
   useEffect(() => {
     void fetchData();
@@ -230,16 +245,23 @@ export default function TeacherRatingScreen() {
     () => [...periods].sort((a, b) => a.start.localeCompare(b.start)),
     [periods]
   );
-  const selectedSubject = subjects.find((item) => item.id === subjectId);
-  const selectedTeacher = teachers.find((item) => item.id === teacherId);
-  const subjectTeachers = teachers.filter((teacher) => teacher.subject_ids.includes(subjectId ?? -1));
-  const selectedScheduleBlock = todayEntries.find((entry) => (
-    entry.schedule_id !== null
-    && entry.class_id === classId
-    && periodId !== null
-    && entry.period_ids.includes(periodId)
+  const classScheduleEntries = useMemo(
+    () => todayEntries.filter((entry) => entry.schedule_id !== null && entry.class_id === classId),
+    [classId, todayEntries]
+  );
+  const selectedScheduleBlock = classScheduleEntries.find((entry) => (
+    periodId !== null && entry.period_ids.includes(periodId)
   ));
-  const effectivePeriodEndId = periodEndId ?? selectedScheduleBlock?.period_end_id ?? periodId;
+  const selectedSubjectId = selectedScheduleBlock?.subject_id ?? subjectId;
+  const selectedTeacherId = selectedScheduleBlock?.teacher_id ?? teacherId;
+  const selectedSubject = subjects.find((item) => item.id === selectedSubjectId);
+  const selectedTeacher = teachers.find((item) => item.id === selectedTeacherId);
+  const subjectTeachers = teachers.filter((teacher) => teacher.subject_ids.includes(selectedSubjectId ?? -1));
+  const validPeriodEndId = periodEndId !== null
+    && (!selectedScheduleBlock || selectedScheduleBlock.period_ids.includes(periodEndId))
+    ? periodEndId
+    : null;
+  const effectivePeriodEndId = validPeriodEndId ?? selectedScheduleBlock?.period_end_id ?? periodId;
   const selectedPeriodEnd = periods.find((item) => item.id === effectivePeriodEndId);
   const periodStartIndex = orderedPeriods.findIndex((item) => item.id === periodId);
   const periodEndIndex = orderedPeriods.findIndex((item) => item.id === effectivePeriodEndId);
@@ -255,8 +277,8 @@ export default function TeacherRatingScreen() {
     entry.attendance_locked
     && entry.class_id === classId
     && selectedPeriodRangeIds.some((selectedId) => entry.period_ids.includes(selectedId))
-    && entry.subject_id === subjectId
-    && entry.teacher_id === teacherId
+    && entry.subject_id === selectedSubjectId
+    && entry.teacher_id === selectedTeacherId
   ));
   const savedEntries = todayEntries.filter((entry) => (
     entry.evaluation_id !== null || entry.attendance_locked
@@ -284,8 +306,8 @@ export default function TeacherRatingScreen() {
     classId
     && periodId
     && selectedPeriodRangeIds.length > 0
-    && subjectId
-    && teacherId
+    && selectedSubjectId
+    && selectedTeacherId
     && hasRequiredDetail
     && activePeriodId !== null
     && selectedPeriodRangeIds.includes(activePeriodId)
@@ -325,6 +347,16 @@ export default function TeacherRatingScreen() {
       }));
     }
     if (picker === 'period') {
+      if (classScheduleEntries.length > 0) {
+        return classScheduleEntries.map((entry) => {
+          const period = periods.find((item) => item.id === entry.period_id);
+          return {
+            id: entry.period_id,
+            label: period?.label ?? entry.period,
+            detail: period ? `${period.start} - ${period.end}` : `${entry.start} - ${entry.end}`,
+          };
+        });
+      }
       return orderedPeriods.map((item) => ({
         id: item.id,
         label: item.label,
@@ -334,7 +366,10 @@ export default function TeacherRatingScreen() {
     if (picker === 'period_end') {
       const startIndex = orderedPeriods.findIndex((item) => item.id === periodId);
       return orderedPeriods
-        .slice(startIndex >= 0 ? startIndex : 0)
+        .filter((item, index) => (
+          index >= (startIndex >= 0 ? startIndex : 0)
+          && (!selectedScheduleBlock || selectedScheduleBlock.period_ids.includes(item.id))
+        ))
         .map((item) => ({
           id: item.id,
           label: item.label,
@@ -348,7 +383,18 @@ export default function TeacherRatingScreen() {
       return subjectTeachers.map((item) => ({ id: item.id, label: item.name }));
     }
     return [];
-  }, [availableMajors, filteredClasses, orderedPeriods, periodId, picker, subjectTeachers, subjects]);
+  }, [
+    availableMajors,
+    classScheduleEntries,
+    filteredClasses,
+    orderedPeriods,
+    periodId,
+    periods,
+    picker,
+    selectedScheduleBlock,
+    subjectTeachers,
+    subjects,
+  ]);
 
   const filteredPickerChoices = useMemo(() => {
     if (!pickerSearch.trim()) return pickerChoices;
@@ -376,6 +422,14 @@ export default function TeacherRatingScreen() {
     }
     if (picker === 'class') {
       setClassId(choice.id);
+      const schedules = todayEntries.filter((entry) => (
+        entry.schedule_id !== null && entry.class_id === choice.id
+      ));
+      const activeSchedule = schedules.find((entry) => (
+        activePeriodId !== null && entry.period_ids.includes(activePeriodId)
+      ));
+      const initialSchedule = activeSchedule ?? schedules[0];
+      setPeriodId(initialSchedule?.period_id ?? activePeriodId ?? periodId);
       setSubjectId(null);
       setTeacherId(null);
       setPeriodEndId(null);
@@ -415,7 +469,7 @@ export default function TeacherRatingScreen() {
   };
 
   const submitRating = async () => {
-    if (!canSubmit || !classId || !periodId || !effectivePeriodEndId || !subjectId || !teacherId || teacherPresent === null) {
+    if (!canSubmit || !classId || !periodId || !effectivePeriodEndId || !selectedSubjectId || !selectedTeacherId || teacherPresent === null) {
       return;
     }
 
@@ -424,9 +478,9 @@ export default function TeacherRatingScreen() {
       await api.post('/teacher-ratings', {
         class_id: classId,
         period_id: periodId,
-        ...(periodEndId !== null ? { period_end_id: periodEndId } : {}),
-        subject_id: subjectId,
-        teacher_id: teacherId,
+        ...(validPeriodEndId !== null ? { period_end_id: validPeriodEndId } : {}),
+        subject_id: selectedSubjectId,
+        teacher_id: selectedTeacherId,
         rating: teacherPresent ? rating : null,
         teacher_present: teacherPresent,
         note: note.trim() || null,
@@ -588,11 +642,11 @@ export default function TeacherRatingScreen() {
 
               {renderSelectField(
                 'Mata Pelajaran',
-                selectedSubject?.name,
+                selectedScheduleBlock?.subject || selectedSubject?.name,
                 'Pilih mata pelajaran',
                 'subject',
                 <BookOpen size={16} color={selectedSubject ? colors.primary : colors.textMuted} />,
-                Boolean(selectedReportedAbsence)
+                Boolean(selectedScheduleBlock || selectedReportedAbsence)
               )}
               <View style={[styles.formStepHeader, styles.nextFormStep]}>
                 <View style={[styles.stepNumber, { backgroundColor: colors.accentSoft }]}>
@@ -605,11 +659,27 @@ export default function TeacherRatingScreen() {
               </View>
               {renderSelectField(
                 'Guru Pengampu',
-                selectedTeacher?.name,
-                subjectId ? 'Pilih guru pengampu' : 'Pilih mata pelajaran terlebih dahulu',
+                selectedScheduleBlock?.teacher || selectedTeacher?.name,
+                selectedSubjectId ? 'Pilih guru pengampu' : 'Pilih mata pelajaran terlebih dahulu',
                 'teacher',
                 <User size={16} color={selectedTeacher ? colors.primary : colors.textMuted} />,
-                !subjectId || Boolean(selectedReportedAbsence)
+                (!selectedSubjectId && !subjectId) || Boolean(selectedScheduleBlock || selectedReportedAbsence)
+              )}
+              {selectedScheduleBlock && (
+                <View
+                  style={[
+                    styles.notice,
+                    {
+                      backgroundColor: colors.primarySoft,
+                      borderColor: isDark ? 'rgba(85, 200, 255, 0.32)' : '#bfdbfe',
+                    },
+                  ]}
+                >
+                  <CalendarDays size={15} color={colors.primary} />
+                  <Text style={[styles.noticeInfoText, { color: colors.primary }]}>
+                    Mata pelajaran dan guru mengikuti jadwal kelas yang diatur admin.
+                  </Text>
+                </View>
               )}
 
               {reportedAbsenceForSlot && (

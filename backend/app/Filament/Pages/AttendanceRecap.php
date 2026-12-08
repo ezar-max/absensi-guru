@@ -165,12 +165,25 @@ class AttendanceRecap extends Page
                     ->mapWithKeys(fn (string $rating) => [
                         $rating => $teacherEvaluations->where('rating', $rating)->count(),
                     ]);
+                $highestRatingCount = $ratingCounts->max() ?? 0;
+                $topRatingValues = $ratingCounts
+                    ->filter(fn (int $count): bool => $highestRatingCount > 0 && $count === $highestRatingCount)
+                    ->keys()
+                    ->values();
+                $dominantRatingValue = $highestRatingCount > 0 && $topRatingValues->count() === 1
+                    ? (string) $topRatingValues->first()
+                    : null;
+                $hasRatingTie = $highestRatingCount > 0 && $topRatingValues->count() > 1;
 
                 return [
                     'teacher' => $teacher?->name ?? '-',
                     'total' => $teacherEvaluations->count() + $teacherAttendances->count(),
                     'rating_counts' => $ratingCounts,
                     'kurang_count' => $ratingCounts['kurang'] ?? 0,
+                    'dominant_rating_label' => $dominantRatingValue !== null
+                        ? ($ratingLabels[$dominantRatingValue] ?? $dominantRatingValue)
+                        : ($hasRatingTie ? 'Imbang' : 'Belum dinilai'),
+                    'dominant_rating_tone' => $dominantRatingValue ?? ($hasRatingTie ? 'tie' : 'none'),
                 ];
             })
             ->sortBy('teacher')

@@ -1,27 +1,42 @@
 <x-filament-panels::page>
-    <div class="space-y-6">
-        <div class="flex flex-wrap items-end justify-between gap-4">
-            <div class="flex flex-wrap items-center gap-3">
-                <div>
-                    <label for="recap-month" class="block text-xs font-semibold text-slate-500 dark:text-gray-400">Bulan</label>
-                    <select id="recap-month" wire:model.live="month" class="mt-1 rounded-xl border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+    <div class="attendance-recap space-y-6">
+        <div class="recap-intro">
+            <div class="recap-intro__copy">
+                <span class="recap-eyebrow">
+                    <x-heroicon-m-chart-bar class="h-4 w-4" aria-hidden="true" />
+                    Laporan absensi
+                </span>
+                <p class="recap-intro__description">
+                    Ringkasan kehadiran dan penilaian guru berdasarkan periode yang dipilih.
+                </p>
+            </div>
+            <div class="recap-period-badge">
+                <x-heroicon-m-calendar-days class="h-5 w-5" aria-hidden="true" />
+                <span>{{ $periodLabel }}</span>
+            </div>
+        </div>
+
+        <div class="recap-toolbar">
+            <div class="recap-toolbar__filters">
+                <div class="recap-field">
+                    <label for="recap-month" class="recap-field__label">Bulan</label>
+                    <select id="recap-month" wire:model.live="month" class="recap-select">
                         @foreach($this->getMonthOptions() as $monthNumber => $monthLabel)
                             <option value="{{ $monthNumber }}">{{ $monthLabel }}</option>
                         @endforeach
                     </select>
                 </div>
-                <div>
-                    <label for="recap-year" class="block text-xs font-semibold text-slate-500 dark:text-gray-400">Tahun</label>
-                    <select id="recap-year" wire:model.live="year" class="mt-1 rounded-xl border-slate-300 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white">
+                <div class="recap-field">
+                    <label for="recap-year" class="recap-field__label">Tahun</label>
+                    <select id="recap-year" wire:model.live="year" class="recap-select">
                         @for($yearOption = now()->year - 2; $yearOption <= now()->year + 2; $yearOption++)
                             <option value="{{ $yearOption }}">{{ $yearOption }}</option>
                         @endfor
                     </select>
                 </div>
-                <span class="text-sm font-semibold text-slate-600 dark:text-gray-300">{{ $periodLabel }}</span>
             </div>
 
-            <div class="flex flex-wrap gap-2">
+            <div class="recap-toolbar__actions">
                 <x-filament::button
                     type="button"
                     color="success"
@@ -34,202 +49,248 @@
                 <button
                     type="button"
                     wire:click="exportPdf"
-                    class="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
+                    class="recap-export-button"
                 >
-                    <x-heroicon-m-document-text class="h-4 w-4 text-rose-500" />
+                    <x-heroicon-m-document-text class="h-4 w-4" />
                     Ekspor PDF
                 </button>
             </div>
         </div>
 
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-gray-700 dark:bg-gray-800">
-                <div class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-gray-400">Total laporan</div>
-                <div class="mt-2 text-3xl font-black text-slate-900 dark:text-white">{{ $totalSubmissions }}</div>
-            </div>
-            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-5 dark:border-emerald-900 dark:bg-emerald-950/40">
-                <div class="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">Guru masuk</div>
-                <div class="mt-2 text-3xl font-black text-emerald-700 dark:text-emerald-300">{{ $teacherPresentCount }}</div>
-            </div>
-            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-5 dark:border-rose-900 dark:bg-rose-950/40">
-                <div class="text-xs font-bold uppercase tracking-wide text-rose-700 dark:text-rose-300">Guru tidak masuk</div>
-                <div class="mt-2 text-3xl font-black text-rose-700 dark:text-rose-300">{{ $teacherAbsentCount }}</div>
-            </div>
+        <div class="recap-kpi-grid">
+            <article class="recap-card recap-card--total">
+                <div>
+                    <p class="recap-card__label">Total laporan</p>
+                    <p class="recap-card__value">{{ $totalSubmissions }}</p>
+                    <p class="recap-card__caption">Absensi dan penilaian</p>
+                </div>
+                <span class="recap-card-icon recap-card-icon--total">
+                    <x-heroicon-m-clipboard-document-list class="h-6 w-6" aria-hidden="true" />
+                </span>
+            </article>
+            <article class="recap-card recap-card--present">
+                <div>
+                    <p class="recap-card__label">Guru masuk</p>
+                    <p class="recap-card__value">{{ $teacherPresentCount }}</p>
+                    <p class="recap-card__caption">Tercatat hadir</p>
+                </div>
+                <span class="recap-card-icon recap-card-icon--present">
+                    <x-heroicon-m-check-circle class="h-6 w-6" aria-hidden="true" />
+                </span>
+            </article>
+            <article class="recap-card recap-card--absent">
+                <div>
+                    <p class="recap-card__label">Guru tidak masuk</p>
+                    <p class="recap-card__value">{{ $teacherAbsentCount }}</p>
+                    <p class="recap-card__caption">Perlu tindak lanjut</p>
+                </div>
+                <span class="recap-card-icon recap-card-icon--absent">
+                    <x-heroicon-m-user-minus class="h-6 w-6" aria-hidden="true" />
+                </span>
+            </article>
         </div>
 
-        <section class="rounded-2xl border border-rose-200 bg-white p-5 dark:border-rose-900 dark:bg-gray-800">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-white">Guru perlu perhatian</h2>
-                    <p class="text-sm text-slate-500 dark:text-gray-400">
-                        Guru dengan penilaian Kurang pada {{ $monthName }}.
-                    </p>
+        <section
+            @class([
+                'recap-attention',
+                'recap-attention--warning' => $attentionTeachers->isNotEmpty(),
+                'recap-attention--clear' => $attentionTeachers->isEmpty(),
+            ])
+            aria-live="polite"
+        >
+            <div class="recap-attention__header">
+                <div class="recap-attention__title">
+                    <span class="recap-attention__icon">
+                        @if($attentionTeachers->isNotEmpty())
+                            <x-heroicon-m-exclamation-triangle class="h-5 w-5" aria-hidden="true" />
+                        @else
+                            <x-heroicon-m-check-circle class="h-5 w-5" aria-hidden="true" />
+                        @endif
+                    </span>
+                    <div>
+                        <h2 class="recap-panel__title">Guru perlu perhatian</h2>
+                        <p class="recap-panel__description">
+                            Guru dengan penilaian Kurang pada {{ $monthName }}.
+                        </p>
+                    </div>
                 </div>
-                <span class="rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                    {{ $totalLowRatings }} nilai Kurang
-                </span>
+                <span class="recap-attention__count">{{ $totalLowRatings }} nilai Kurang</span>
             </div>
 
             @if($attentionTeachers->isNotEmpty())
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div class="recap-attention__list">
                     @foreach($attentionTeachers as $teacher)
-                        <div class="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 dark:border-rose-900 dark:bg-rose-950/40">
-                            <span class="font-bold text-slate-800 dark:text-gray-100">{{ $teacher['teacher'] }}</span>
-                            <span class="whitespace-nowrap rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-bold text-white">
+                        <div class="recap-attention__teacher">
+                            <span>{{ $teacher['teacher'] }}</span>
+                            <span class="recap-attention__teacher-count">
                                 {{ $teacher['kurang_count'] }} Kurang
                             </span>
                         </div>
                     @endforeach
                 </div>
             @else
-                <p class="mt-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300">
-                    Tidak ada guru dengan nilai Kurang pada periode ini.
-                </p>
+                <div class="recap-attention__empty">
+                    <x-heroicon-m-check-circle class="h-5 w-5" aria-hidden="true" />
+                    <p>Tidak ada guru dengan nilai Kurang pada periode ini.</p>
+                </div>
             @endif
         </section>
 
-        <section class="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-            <div class="p-5">
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Rekap Nilai Guru</h2>
-                <p class="text-sm text-slate-500 dark:text-gray-400">Jumlah penilaian setiap guru pada periode terpilih.</p>
+        <section class="recap-panel">
+            <div class="recap-panel__header">
+                <div>
+                    <span class="recap-eyebrow">Ikhtisar penilaian</span>
+                    <h2 class="recap-panel__title">Rekap Nilai Guru</h2>
+                    <p class="recap-panel__description">Jumlah penilaian setiap guru pada periode terpilih.</p>
+                </div>
+                <span class="recap-section-count">{{ $teacherSummaries->count() }} guru</span>
             </div>
-            <table class="recap-table min-w-full">
-                <thead>
-                    <tr>
-                        <th>Nama Guru</th>
-                        <th class="text-center">Total</th>
-                        <th class="text-center">Sangat baik</th>
-                        <th class="text-center">Baik</th>
-                        <th class="text-center">Cukup</th>
-                        <th class="text-center">Kurang</th>
-                        <th>Status</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($teacherSummaries as $teacher)
+            <div class="recap-table-wrapper">
+                <table class="recap-table recap-table--summary">
+                    <thead>
                         <tr>
-                            <td class="font-bold text-slate-900 dark:text-white">{{ $teacher['teacher'] }}</td>
-                            <td class="text-center font-semibold">{{ $teacher['total'] }}</td>
-                            @foreach(\App\Models\TeacherEvaluation::RATINGS as $ratingOption)
-                                <td @class([
-                                    'text-center font-bold',
-                                    'text-rose-600 dark:text-rose-400' => $ratingOption['value'] === 'kurang' && $teacher['rating_counts'][$ratingOption['value']] > 0,
-                                ])>
-                                    {{ $teacher['rating_counts'][$ratingOption['value']] }}
-                                </td>
-                            @endforeach
-                            <td>
-                                @if($teacher['kurang_count'] > 0)
-                                    <span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-700 dark:bg-rose-950 dark:text-rose-300">
-                                        Perlu perhatian
-                                    </span>
-                                @else
-                                    <span class="text-xs font-semibold text-emerald-700 dark:text-emerald-300">Tidak ada nilai kurang</span>
-                                @endif
-                            </td>
+                            <th>Nama Guru</th>
+                            <th class="text-center">Total</th>
+                            <th class="text-center">Sangat baik</th>
+                            <th class="text-center">Baik</th>
+                            <th class="text-center">Cukup</th>
+                            <th class="text-center">Kurang</th>
+                            <th>Status</th>
                         </tr>
-                    @empty
+                    </thead>
+                    <tbody>
+                        @forelse($teacherSummaries as $teacher)
+                            <tr>
+                                <td class="recap-teacher-name">{{ $teacher['teacher'] }}</td>
+                                <td class="text-center">
+                                    <span class="recap-count recap-count--total">{{ $teacher['total'] }}</span>
+                                </td>
+                                @foreach(\App\Models\TeacherEvaluation::RATINGS as $ratingOption)
+                                    <td class="text-center">
+                                        <span @class([
+                                            'recap-count',
+                                            'recap-count--low' => $ratingOption['value'] === 'kurang' && $teacher['rating_counts'][$ratingOption['value']] > 0,
+                                        ])>
+                                            {{ $teacher['rating_counts'][$ratingOption['value']] }}
+                                        </span>
+                                    </td>
+                                @endforeach
+                                <td>
+                                    <span @class([
+                                        'recap-status',
+                                        'recap-status--excellent' => $teacher['dominant_rating_tone'] === 'sangat_baik',
+                                        'recap-status--good' => $teacher['dominant_rating_tone'] === 'baik',
+                                        'recap-status--fair' => $teacher['dominant_rating_tone'] === 'cukup',
+                                        'recap-status--warning' => $teacher['dominant_rating_tone'] === 'kurang',
+                                        'recap-status--neutral' => in_array($teacher['dominant_rating_tone'], ['tie', 'none'], true),
+                                    ])>
+                                        {{ $teacher['dominant_rating_label'] }}
+                                    </span>
+                                </td>
+                            </tr>
+                        @empty
                         <tr>
                             <td colspan="7" class="p-8 text-center text-sm text-slate-500 dark:text-gray-400">
                                 Belum ada penilaian guru pada periode ini.
                             </td>
                         </tr>
-                    @endforelse
-                </tbody>
-            </table>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
         </section>
 
-        <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-                <h2 class="text-lg font-bold text-slate-900 dark:text-white">Rekap Kehadiran Guru</h2>
-                <p class="text-sm text-slate-500 dark:text-gray-400">Kehadiran, penilaian, dan catatan pengguna dalam satu daftar.</p>
+        <section class="recap-panel">
+            <div class="recap-panel__header recap-panel__header--with-tools">
+                <div>
+                    <span class="recap-eyebrow">Rincian laporan</span>
+                    <h2 class="recap-panel__title">Rekap Kehadiran Guru</h2>
+                    <p class="recap-panel__description">Kehadiran, penilaian, dan catatan pengguna dalam satu daftar.</p>
+                </div>
+                <label class="recap-search">
+                    <x-heroicon-m-magnifying-glass class="recap-search__icon" aria-hidden="true" />
+                    <input
+                        type="search"
+                        wire:model.live.debounce.250ms="search"
+                        placeholder="Cari guru, kelas, mapel, atau catatan..."
+                        aria-label="Cari laporan kehadiran"
+                        class="recap-search__input"
+                    />
+                </label>
             </div>
-            <div class="relative w-full sm:w-80">
-                <x-heroicon-m-magnifying-glass class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                    type="search"
-                    wire:model.live.debounce.250ms="search"
-                    placeholder="Cari guru, kelas, mapel, atau catatan..."
-                    class="w-full rounded-xl border-slate-300 py-2 pl-9 pr-3 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-white"
-                />
-            </div>
-        </div>
 
-        <div class="overflow-x-auto rounded-2xl border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-800">
-            <table class="recap-table min-w-full">
-                <thead>
-                    <tr>
-                        <th>Tanggal</th>
-                        <th>Kelas / Jurusan</th>
-                        <th>Jam / Mapel</th>
-                        <th>Guru</th>
-                        <th class="text-center">Kehadiran</th>
-                        <th class="text-center">Penilaian</th>
-                        <th>Diisi oleh</th>
-                        <th class="text-center">Detail</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @forelse($rows as $row)
+            <div class="recap-table-wrapper">
+                <table class="recap-table recap-table--attendance">
+                    <thead>
                         <tr>
-                            <td class="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-gray-300">
-                                {{ \Carbon\Carbon::parse($row['date'])->translatedFormat('d M Y') }}
-                            </td>
-                            <td>
-                                <div class="font-bold text-sm text-slate-900 dark:text-white">{{ $row['class'] }}</div>
-                                <div class="text-[11px] text-slate-400">{{ $row['major'] ?: 'Umum' }}</div>
-                            </td>
-                            <td>
-                                <div class="font-semibold text-sm text-slate-700 dark:text-gray-200">{{ $row['period'] }}</div>
-                                <div class="text-[11px] text-slate-400">{{ $row['subject'] }}</div>
-                            </td>
-                            <td class="whitespace-nowrap text-sm font-semibold text-slate-700 dark:text-gray-200">{{ $row['teacher'] }}</td>
-                            <td class="text-center">
-                                <span @class([
-                                    'inline-flex whitespace-nowrap rounded-lg border px-2.5 py-1 text-xs font-bold',
-                                    'border-emerald-200 bg-emerald-50 text-emerald-700' => $row['teacher_present'] === true,
-                                    'border-rose-200 bg-rose-50 text-rose-700' => $row['teacher_present'] === false,
-                                    'border-slate-200 bg-slate-50 text-slate-500' => $row['teacher_present'] === null,
-                                ])>
-                                    {{ $row['teacher_presence'] }}
-                                </span>
-                                @if($row['attendance_status_label'])
-                                    <div class="mt-1 text-xs font-semibold text-slate-500 dark:text-gray-400">
-                                        {{ $row['attendance_status_label'] }}
-                                    </div>
-                                @endif
-                            </td>
-                            <td class="text-center">
-                                <span class="inline-flex rounded-lg border border-violet-200 bg-violet-50 px-2.5 py-1 text-xs font-bold text-violet-700">
-                                    {{ $row['rating'] }}
-                                </span>
-                            </td>
-                            <td class="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-gray-300">{{ $row['recorded_by'] }}</td>
-                            <td class="text-center">
-                                <button
-                                    type="button"
-                                    wire:click="showDetails({{ $row['id'] }}, '{{ $row['record_type'] }}')"
-                                    class="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900"
-                                >
-                                    <x-heroicon-m-eye class="h-4 w-4" />
-                                    Lihat
-                                </button>
-                            </td>
+                            <th>Tanggal</th>
+                            <th>Kelas / Jurusan</th>
+                            <th>Jam / Mapel</th>
+                            <th>Guru</th>
+                            <th class="text-center">Kehadiran</th>
+                            <th class="text-center">Penilaian</th>
+                            <th>Diisi oleh</th>
+                            <th class="text-center">Detail</th>
                         </tr>
-                    @empty
-                        <tr>
-                            <td colspan="8" class="p-12 text-center">
-                                <x-heroicon-o-clipboard-document-list class="mx-auto h-10 w-10 text-slate-400" />
-                                <p class="mt-3 text-sm font-bold text-slate-700 dark:text-gray-300">
-                                    {{ trim($search) !== '' ? 'Tidak ada laporan yang cocok dengan pencarian.' : 'Belum ada laporan pada periode ini.' }}
-                                </p>
-                                <p class="mt-1 text-xs text-slate-400">Laporan dari form pengguna akan muncul di sini.</p>
-                            </td>
-                        </tr>
-                    @endforelse
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @forelse($rows as $row)
+                            <tr>
+                                <td class="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-gray-300">
+                                    {{ \Carbon\Carbon::parse($row['date'])->translatedFormat('d M Y') }}
+                                </td>
+                                <td>
+                                    <div class="font-bold text-sm text-slate-900 dark:text-white">{{ $row['class'] }}</div>
+                                    <div class="text-[11px] text-slate-400">{{ $row['major'] ?: 'Umum' }}</div>
+                                </td>
+                                <td>
+                                    <div class="font-semibold text-sm text-slate-700 dark:text-gray-200">{{ $row['period'] }}</div>
+                                    <div class="text-[11px] text-slate-400">{{ $row['subject'] }}</div>
+                                </td>
+                                <td class="whitespace-nowrap text-sm font-semibold text-slate-700 dark:text-gray-200">{{ $row['teacher'] }}</td>
+                                <td class="text-center">
+                                    <span @class([
+                                        'recap-badge',
+                                        'recap-badge--present' => $row['teacher_present'] === true,
+                                        'recap-badge--absent' => $row['teacher_present'] === false,
+                                        'recap-badge--unknown' => $row['teacher_present'] === null,
+                                    ])>
+                                        {{ $row['teacher_presence'] }}
+                                    </span>
+                                    @if($row['attendance_status_label'])
+                                        <div class="recap-substatus">{{ $row['attendance_status_label'] }}</div>
+                                    @endif
+                                </td>
+                                <td class="text-center">
+                                    <span class="recap-badge recap-badge--rating">{{ $row['rating'] }}</span>
+                                </td>
+                                <td class="whitespace-nowrap text-xs font-semibold text-slate-600 dark:text-gray-300">{{ $row['recorded_by'] }}</td>
+                                <td class="text-center">
+                                    <button
+                                        type="button"
+                                        wire:click="showDetails({{ $row['id'] }}, '{{ $row['record_type'] }}')"
+                                        class="recap-details-button"
+                                    >
+                                        <x-heroicon-m-eye class="h-4 w-4" aria-hidden="true" />
+                                        Lihat
+                                    </button>
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="8" class="recap-empty-state">
+                                    <x-heroicon-o-clipboard-document-list class="mx-auto h-10 w-10 text-slate-400" />
+                                    <p class="mt-3 text-sm font-bold text-slate-700 dark:text-gray-300">
+                                        {{ trim($search) !== '' ? 'Tidak ada laporan yang cocok dengan pencarian.' : 'Belum ada laporan pada periode ini.' }}
+                                    </p>
+                                    <p class="mt-1 text-xs text-slate-400">Laporan dari form pengguna akan muncul di sini.</p>
+                                </td>
+                            </tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </section>
     </div>
 
     @if($selectedEvaluation || $selectedAttendance)
